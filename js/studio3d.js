@@ -132,6 +132,21 @@ function buildStoneCounterCanvas() {
   return canvas;
 }
 
+function buildContactShadowCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(128, 128, 20, 128, 128, 124);
+  grad.addColorStop(0, 'rgba(28, 25, 23, 0.34)');
+  grad.addColorStop(0.55, 'rgba(28, 25, 23, 0.16)');
+  grad.addColorStop(0.85, 'rgba(28, 25, 23, 0.04)');
+  grad.addColorStop(1, 'rgba(28, 25, 23, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  return canvas;
+}
+
 export class Studio3DEngine {
   constructor() {
     this.canvas = null;
@@ -145,16 +160,20 @@ export class Studio3DEngine {
     this.controls = null;
     this.furnitureRoot = null;
     this.floorGroup = null;
+    this.gridHelper = null;
+    this.contactShadowMesh = null;
 
     this.params = clampParams(TEMPLATES.bajo_mesada.defaults);
     this.interiorOpen = false;
     this.openProgress = 0; // 0 = cerrado, 1 = puertas 75° + rayos X
     this.targetOpenProgress = 0;
     this.currentViewPreset = '3d';
+    this.sceneStyle = 'showroom'; // 'showroom' | 'blueprint'
 
     this.animatedDoors = []; // { pivot, dir, maxAngle, type: 'hinge'|'slide', slideOffset, baseX }
     this.animatedDrawers = []; // { group, baseZ, pullDist }
     this.shellMeshes = []; // meshes that turn semi-transparent in interior mode
+    this.edgeLines = []; // { line, isFront }
     this.materialCache = new Map();
     this.textureCache = new Map();
 
@@ -260,27 +279,65 @@ export class Studio3DEngine {
     fillLight.position.set(-3.0, 2.2, -2.5);
     this.scene.add(fillLight);
 
-    // Suelo de estudio cálido + grilla arquitectónica sutil
+    // Suelo de estudio cálido + sombra de contacto suave + grilla arquitectónica
     this.floorGroup = new THREE.Group();
     const shadowPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(14, 14),
-      new THREE.ShadowMaterial({ opacity: 0.16, color: '#1C1917' })
+      new THREE.ShadowMaterial({ opacity: 0.14, color: '#1C1917' })
     );
     shadowPlane.rotation.x = -Math.PI / 2;
     shadowPlane.receiveShadow = true;
     this.floorGroup.add(shadowPlane);
 
-    const grid = new THREE.GridHelper(6.0, 24, '#C6BDB0', '#DFD8CC');
-    grid.position.y = 0.001;
-    grid.material.transparent = true;
-    grid.material.opacity = 0.55;
-    this.floorGroup.add(grid);
+    const contactTex = new THREE.CanvasTexture(buildContactShadowCanvas());
+    contactTex.colorSpace = THREE.SRGBColorSpace;
+    this.contactShadowMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: contactTex,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false
+      })
+    );
+    this.contactShadowMesh.rotation.x = -Math.PI / 2;
+    this.contactShadowMesh.position.y = 0.0015;
+    this.floorGroup.add(this.contactShadowMesh);
+
+    this.gridHelper = new THREE.GridHelper(6.0, 24, '#B9AFA1', '#DED6C8');
+    this.gridHelper.position.y = 0.001;
+    this.gridHelper.material.transparent = true;
+    this.gridHelper.material.opacity = 0.24;
+    this.floorGroup.add(this.gridHelper);
     this.scene.add(this.floorGroup);
 
     this.furnitureRoot = new THREE.Group();
     this.scene.add(this.furnitureRoot);
 
+    this.setSceneStyle(this.sceneStyle);
     this._bindResize();
+  }
+
+  setSceneStyle(style = 'showroom') {
+    this.sceneStyle = style === 'blueprint' ? 'blueprint' : 'showroom';
+    if (this.mode === 'canvas2d') {
+      this._renderFallback2D();
+      return this.sceneStyle;
+    }
+    if (this.gridHelper && this.gridHelper.material) {
+      this.gridHelper.material.opacity = this.sceneStyle === 'blueprint' ? 0.68 : 0.24;
+    }
+    if (this.contactShadowMesh && this.contactShadowMesh.material) {
+      this.contactShadowMesh.material.opacity = this.sceneStyle === 'blueprint' ? 0.42 : 0.80;
+    }
+    for (const item of this.edgeLines) {
+      if (item.line && item.line.material) {
+        item.line.material.opacity = this.sceneStyle === 'blueprint'
+          ? (item.isFront ? 0.42 : 0.30)
+          : (item.isFront ? 0.28 : 0.14);
+      }
+    }
+    return this.sceneStyle;
   }
 
   _bindResize() {
@@ -386,8 +443,11 @@ export class Studio3DEngine {
     while (this.furnitureRoot.children.length > 0) {
       const obj = this.furnitureRoot.children[0];
       obj.traverse((child) => {
-        if (child.isMesh && child.geometry) {
+        if ((child.isMesh || child.isLineSegments) && child.geometry) {
           child.geometry.dispose();
+        }
+        if (child.isLineSegments && child.material) {
+          child.material.dispose();
         }
       });
       this.furnitureRoot.remove(obj);
@@ -395,9 +455,10 @@ export class Studio3DEngine {
     this.animatedDoors = [];
     this.animatedDrawers = [];
     this.shellMeshes = [];
+    this.edgeLines = [];
   }
 
-  _addBox(parent, { w, h, d, x = 0, y = 0, z = 0, mat, shell = false, edgeHighlight = true }) {
+  _addBox(parent, { w, h, d, x = 0, y = 0, z = 0, mat, shell = false, edgeHighlight = true, isFront = false }) {
     const THREE = this.THREE;
     const geom = new THREE.BoxGeometry(Math.max(0.002, w), Math.max(0.002, h), Math.max(0.002, d));
     const mesh = new THREE.Mesh(geom, mat);
@@ -407,12 +468,33 @@ export class Studio3DEngine {
     if (shell) this.shellMeshes.push(mesh);
 
     if (edgeHighlight) {
+      const isDarkFinish = ['negro_satin', 'gris_grafito', 'nogal_terracota'].includes(this.params.acabado);
+      const edgeColor = isDarkFinish ? (isFront ? '#DDD4C6' : '#C9BFB0') : '#1C1917';
+      const baseOpacity = this.sceneStyle === 'blueprint'
+        ? (isFront ? 0.42 : 0.30)
+        : (isFront ? 0.28 : 0.14);
+
       const edges = new THREE.EdgesGeometry(geom);
       const line = new THREE.LineSegments(
         edges,
-        new THREE.LineBasicMaterial({ color: '#1C1917', transparent: true, opacity: 0.14 })
+        new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: baseOpacity })
       );
       mesh.add(line);
+      this.edgeLines.push({ line, isFront });
+
+      // Bisel interior sutil en frentes de puertas/cajones para mayor definición en 3D y PDF
+      if (isFront && w > 0.08 && h > 0.06) {
+        const insetGeom = new THREE.EdgesGeometry(
+          new THREE.BoxGeometry(Math.max(0.01, w - 0.012), Math.max(0.01, h - 0.012), 0.001)
+        );
+        const insetLine = new THREE.LineSegments(
+          insetGeom,
+          new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: baseOpacity * 0.45 })
+        );
+        insetLine.position.z = d / 2 + 0.0006;
+        mesh.add(insetLine);
+        this.edgeLines.push({ line: insetLine, isFront: true });
+      }
     }
 
     parent.add(mesh);
@@ -430,7 +512,8 @@ export class Studio3DEngine {
       w, h, d: T,
       x: doorOffsetX, y: 0, z: T / 2,
       mat: woodMat,
-      shell: true
+      shell: true,
+      isFront: true
     });
 
     // Tirador de latón
@@ -476,7 +559,8 @@ export class Studio3DEngine {
         w: bayW - 0.004, h: frontH, d: T,
         x: 0, y: 0, z: zFront + T / 2,
         mat: woodMat,
-        shell: true
+        shell: true,
+        isFront: true
       });
 
       // Tirador horizontal de latón centrado
@@ -710,7 +794,7 @@ export class Studio3DEngine {
           const trackZ = zFront + (i % 2 === 0 ? 0.014 : 0.036);
           const doorGroup = new this.THREE.Group();
           doorGroup.position.set(baseX, zH + bodyH / 2, trackZ);
-          this._addBox(doorGroup, { w: doorW, h: bodyH - 0.024, d: T, x: 0, y: 0, z: 0, mat: shellMat, shell: true });
+          this._addBox(doorGroup, { w: doorW, h: bodyH - 0.024, d: T, x: 0, y: 0, z: 0, mat: shellMat, shell: true, isFront: true });
           // Perfil manija vertical
           this._addBox(doorGroup, { w: 0.018, h: bodyH - 0.04, d: 0.024, x: i % 2 === 0 ? -doorW / 2 + 0.01 : doorW / 2 - 0.01, y: 0, z: 0.005, mat: brassMat, edgeHighlight: false });
           root.add(doorGroup);
@@ -985,10 +1069,50 @@ export class Studio3DEngine {
       });
     }
 
-    this._applyDoorAnimation(this.openProgress);
-    if (!this.cameraTransition) {
-      this.setView(this.currentViewPreset, false);
+    // Ajustar sombra de contacto suave bajo la huella del mueble
+    if (this.contactShadowMesh) {
+      const shadowScale = p.template === 'alacena' ? 1.55 : 1.40;
+      this.contactShadowMesh.scale.set(
+        Math.max(0.65, W * shadowScale),
+        Math.max(0.45, D * (shadowScale + 0.14)),
+        1
+      );
+      if (this.contactShadowMesh.material) {
+        this.contactShadowMesh.material.opacity =
+          this.sceneStyle === 'blueprint' ? 0.42 : (p.template === 'alacena' ? 0.35 : 0.80);
+      }
     }
+
+    this._applyDoorAnimation(this.openProgress);
+    this._smoothReframe();
+  }
+
+  _smoothReframe() {
+    if (!this.camera || !this.controls || !this.THREE) return;
+    const p = this.params;
+    const W = p.ancho / 100;
+    const H = p.alto / 100;
+    const D = p.profundidad / 100;
+    const yBase = p.template === 'alacena' ? 0.90 : 0;
+    const newCenter = new this.THREE.Vector3(0, yBase + H * 0.5, 0);
+    const maxDim = Math.max(W, H, D, 0.9);
+    const idealDist = maxDim * 1.92;
+
+    const dir = this.camera.position.clone().sub(this.controls.target);
+    if (dir.lengthSq() < 0.001) {
+      this.setView(this.currentViewPreset, false);
+      return;
+    }
+    dir.normalize();
+    const targetPos = newCenter.clone().add(dir.multiplyScalar(idealDist));
+
+    this.cameraTransition = {
+      startPos: this.camera.position.clone(),
+      endPos: targetPos,
+      startTarget: this.controls.target.clone(),
+      endTarget: newCenter,
+      progress: 0
+    };
   }
 
   _applyDoorAnimation(t) {
@@ -1107,23 +1231,65 @@ export class Studio3DEngine {
     tick();
   }
 
-  captureSnapshot() {
+  captureSnapshot(targetAspect = 104 / 72) {
     if (!this.canvas) return null;
-    if (this.mode === 'webgl' && this.renderer && this.scene && this.camera) {
-      this.renderer.render(this.scene, this.camera);
-    } else if (this.mode === 'canvas2d') {
-      this._renderFallback2D();
+    const snapW = 1300;
+    const snapH = Math.round(snapW / targetAspect); // 900 exacto para 104x72mm del PDF
+    const bgHex = this.sceneStyle === 'blueprint' ? '#F3F1EC' : '#F7F4EE';
+
+    if (this.mode === 'webgl' && this.renderer && this.scene && this.camera && this.THREE) {
+      const sizeVec = new this.THREE.Vector2();
+      this.renderer.getSize(sizeVec);
+      const prevPixelRatio = this.renderer.getPixelRatio();
+      const prevAspect = this.camera.aspect;
+      const prevBg = this.scene.background;
+
+      try {
+        this.renderer.setPixelRatio(1);
+        this.renderer.setSize(snapW, snapH, false);
+        this.camera.aspect = targetAspect;
+        this.camera.updateProjectionMatrix();
+        this.scene.background = new this.THREE.Color(bgHex);
+        this.renderer.render(this.scene, this.camera);
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = snapW;
+        outCanvas.height = snapH;
+        const ctx = outCanvas.getContext('2d');
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, snapW, snapH);
+        ctx.drawImage(this.canvas, 0, 0, snapW, snapH);
+        return outCanvas.toDataURL('image/png');
+      } finally {
+        this.scene.background = prevBg;
+        this.camera.aspect = prevAspect;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setPixelRatio(prevPixelRatio);
+        this.renderer.setSize(Math.max(260, sizeVec.x), Math.max(220, sizeVec.y), false);
+        this.renderer.render(this.scene, this.camera);
+      }
     }
 
-    // Componer sobre fondo Alabastro cálido para que el PDF A4 luzca nítido sin transparencias negras
-    const outCanvas = document.createElement('canvas');
-    outCanvas.width = this.canvas.width || 960;
-    outCanvas.height = this.canvas.height || 640;
-    const ctx = outCanvas.getContext('2d');
-    ctx.fillStyle = '#F7F4EE';
-    ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-    ctx.drawImage(this.canvas, 0, 0, outCanvas.width, outCanvas.height);
-    return outCanvas.toDataURL('image/png');
+    if (this.mode === 'canvas2d') {
+      this._renderFallback2D();
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = snapW;
+      outCanvas.height = snapH;
+      const ctx = outCanvas.getContext('2d');
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, snapW, snapH);
+
+      // Escalar proporcionalmente "cover-safe" centrado sobre el fondo Alabastro sin bandas
+      const srcW = this.canvas.width || snapW;
+      const srcH = this.canvas.height || snapH;
+      const scale = Math.min(snapW / srcW, snapH / srcH);
+      const dw = srcW * scale;
+      const dh = srcH * scale;
+      ctx.drawImage(this.canvas, (snapW - dw) / 2, (snapH - dh) / 2, dw, dh);
+      return outCanvas.toDataURL('image/png');
+    }
+
+    return null;
   }
 
   /* ==================== FALLBACK ISOMÉTRICO 2D (SIN WEBGL) ==================== */

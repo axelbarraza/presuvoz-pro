@@ -1,6 +1,6 @@
 /* PresuVoz Pro — Service Worker Offline-First (Network-First limpio) */
 
-const CACHE_NAME = 'presuvoz-pro-v1';
+const CACHE_NAME = 'presuvoz-pro-v2';
 
 const APP_SHELL = [
   './',

@@ -50,6 +50,7 @@ export class CloudAdapter {
   constructor() {
     this.tenantSlug = 'default';
     this.urlOverrides = {};
+    this.isDemoPreview = false;
     this.syncStatus = 'local'; // 'local' | 'synced' | 'offline' | 'error'
     this.tenantSyncedRemote = false;
     this.settings = { ...DEFAULT_SETTINGS, accentColor: '#8B5A2B' };
@@ -69,6 +70,8 @@ export class CloudAdapter {
     const cfgRaw = sp.get('cfg');
     const sbUrl = sp.get('sb_url');
     const sbKey = sp.get('sb_key');
+
+    this.isDemoPreview = Boolean(n && n.trim() && (!lic || !lic.trim()));
 
     const overrides = {};
     if (n) overrides.nombreTaller = n;
@@ -194,7 +197,8 @@ export class CloudAdapter {
           margenPct: this.settings.margenPct,
           senaPct: this.settings.senaPct,
           validezDias: this.settings.validezDias,
-          condiciones: this.settings.condiciones
+          condiciones: this.settings.condiciones,
+          logoDataUrl: this.settings.logoDataUrl || ''
         },
         updated_at: new Date().toISOString()
       })

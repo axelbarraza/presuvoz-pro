@@ -62,6 +62,39 @@ function formatDateShort(iso) {
   }
 }
 
+function resizeLogoFile(file, maxW = 260, maxH = 120) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen del logo.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Formato de imagen no válido.'));
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width, maxH / img.height);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        let dataUrl = canvas.toDataURL('image/png');
+        if (dataUrl.length > 55000) {
+          // Fondo blanco limpio si se comprime a JPEG
+          ctx.globalCompositeOperation = 'destination-over';
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+        }
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 class PresuVozApp {
   constructor() {
     this.cloud = new CloudAdapter();
@@ -78,6 +111,8 @@ class PresuVozApp {
     this.clientPhone = '';
     this.projectNotes = '';
     this.showBreakdown = false;
+    this.clientMode = false;
+    this.pendingLogoDataUrl = '';
     this.quoteFilter = 'todos';
     this.quoteSearch = '';
 
@@ -87,7 +122,9 @@ class PresuVozApp {
   async init() {
     this._cacheElements();
     this.settings = await this.cloud.loadSettings();
+    this.pendingLogoDataUrl = this.settings.logoDataUrl || '';
     this._applyBranding();
+    this._initDemoBanner();
 
     const draft = this.cloud.loadDraft();
     if (draft && draft.params) {
@@ -121,22 +158,32 @@ class PresuVozApp {
 
   _cacheElements() {
     const ids = [
-      'brandName', 'brandCity', 'syncBadge', 'btnNewProject', 'btnSaveQuoteTop', 'btnExportPdfTop',
-      'studioCanvas', 'hudTemplate', 'hudDimensions', 'hudFinishLabel', 'hudFinishSwatches',
-      'btnToggleInterior', 'btnToggleInteriorLabel', 'workspaceTabs',
+      'brandName', 'brandCity', 'syncBadge', 'btnClientMode', 'btnClientModeLabel',
+      'btnNewProject', 'btnSaveQuoteTop', 'btnExportPdfTop',
+      'demoPreviewBanner', 'demoBannerText', 'btnDismissDemoBanner',
+      'studioStage', 'studioCanvas', 'hudTemplate', 'hudDimensions', 'hudFinishLabel', 'hudFinishSwatches',
+      'sceneThemeToggle', 'btnToggleInterior', 'btnToggleInteriorLabel', 'workspaceTabs',
       'btnVoiceMic', 'micLabel', 'voiceBars', 'voiceInput', 'btnApplyText', 'parsedFeedback', 'parsedFeedbackText',
       'templateGrid', 'quoteNumBadge', 'dimensionControls', 'moduleSteppers', 'extraToggles',
-      'toggleShowBreakdown', 'clientName', 'clientPhone', 'projectNotes',
+      'toggleShowBreakdown', 'breakdownToggleText', 'clientName', 'clientPhone', 'projectNotes',
       'btnSaveQuote', 'btnExportPdf', 'btnSendWa',
       'bomKpiStrip', 'bomAreaTag', 'hardwarePills', 'bomTableBody', 'costBreakdownList',
       'quoteSearchInput', 'quoteStatusFilters', 'quotesListContainer', 'quotesCountBadge',
-      'settingsForm', 'btnCopyShareUrl', 'setMoneda', 'btnApplyCurrencyPreset',
+      'settingsForm', 'setLogoFile', 'setLogoPreview', 'btnClearLogo', 'btnCopyShareUrl',
+      'setMoneda', 'btnApplyCurrencyPreset',
       'livePlatesTag', 'liveTotalPrice', 'liveDepositTag', 'btnQuickPdf', 'btnQuickWa',
       'toastContainer'
     ];
     for (const id of ids) {
       this.els[id] = document.getElementById(id);
     }
+  }
+
+  _initDemoBanner() {
+    if (!this.cloud.isDemoPreview || !this.els.demoPreviewBanner) return;
+    const name = this.settings.nombreTaller || 'tu taller';
+    this.els.demoBannerText.textContent = `Vista previa personalizada para ${name} · Guardado y PDF activos en demo`;
+    this.els.demoPreviewBanner.hidden = false;
   }
 
   _applyBranding() {
@@ -158,18 +205,39 @@ class PresuVozApp {
     const status = this.cloud.syncStatus;
     el.setAttribute('data-status', status);
     const label = el.querySelector('.sync-label');
-    if (status === 'synced') label.textContent = 'Sincronizado Cloud';
-    else if (status === 'offline') label.textContent = 'Offline (Guardado local)';
-    else if (status === 'error') label.textContent = 'Respaldo Local';
-    else label.textContent = 'Modo Local Offline';
+    if (status === 'synced') label.textContent = '✓ Nube Activa';
+    else if (status === 'offline') label.textContent = '✓ Estudio Listo (Offline)';
+    else label.textContent = '✓ Estudio Listo';
   }
 
   _bindEvents() {
+    // Modo Cliente (Showroom / Obra)
+    this.els.btnClientMode.addEventListener('click', () => this.toggleClientMode());
+
+    // Descartar banner demo
+    if (this.els.btnDismissDemoBanner) {
+      this.els.btnDismissDemoBanner.addEventListener('click', () => {
+        this.els.demoPreviewBanner.hidden = true;
+      });
+    }
+
     // Tabs de workspace
     this.els.workspaceTabs.addEventListener('click', (e) => {
       const btn = e.target.closest('.tab-btn');
       if (!btn) return;
       this.switchTab(btn.dataset.tab);
+    });
+
+    // Selector Showroom vs Plano Técnico
+    this.els.sceneThemeToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('.scene-theme-btn');
+      if (!btn) return;
+      const style = btn.dataset.sceneStyle;
+      this.els.sceneThemeToggle.querySelectorAll('.scene-theme-btn').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      this.els.studioStage.classList.toggle('theme-blueprint', style === 'blueprint');
+      this.studio3d.setSceneStyle(style);
     });
 
     // Botones de vista 3D
@@ -227,6 +295,10 @@ class PresuVozApp {
       this._saveDraft();
     });
     this.els.toggleShowBreakdown.addEventListener('change', (e) => {
+      if (this.clientMode) {
+        e.target.checked = false;
+        return;
+      }
       this.showBreakdown = e.target.checked;
       this._saveDraft();
     });
@@ -257,6 +329,35 @@ class PresuVozApp {
       this._renderQuotesList();
     });
 
+    // Carga de logo del taller (redimensionado client-side)
+    if (this.els.setLogoFile) {
+      this.els.setLogoFile.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const resized = await resizeLogoFile(file);
+          this.pendingLogoDataUrl = resized;
+          this.settings.logoDataUrl = resized;
+          this._updateLogoPreview();
+          await this.cloud.saveSettings({ logoDataUrl: resized });
+          this.showToast('Logo del taller cargado para PDF A4', 'success');
+        } catch (err) {
+          this.showToast(err.message || 'No se pudo procesar el logo.', 'error');
+        }
+      });
+    }
+
+    if (this.els.btnClearLogo) {
+      this.els.btnClearLogo.addEventListener('click', async () => {
+        this.pendingLogoDataUrl = '';
+        this.settings.logoDataUrl = '';
+        if (this.els.setLogoFile) this.els.setLogoFile.value = '';
+        this._updateLogoPreview();
+        await this.cloud.saveSettings({ logoDataUrl: '' });
+        this.showToast('Logo eliminado del encabezado PDF');
+      });
+    }
+
     // Configuración del taller
     this.els.btnApplyCurrencyPreset.addEventListener('click', () => {
       const cur = this.els.setMoneda.value;
@@ -279,6 +380,7 @@ class PresuVozApp {
         accentColor: String(fd.get('accentColor') || '#8B5A2B'),
         validezDias: Number(fd.get('validezDias')) || 7,
         condiciones: String(fd.get('condiciones') || '').trim(),
+        logoDataUrl: this.pendingLogoDataUrl || '',
         moneda: String(fd.get('moneda') || 'ARS'),
         placa18Precio: Number(fd.get('placa18Precio')) || 0,
         mdf3Precio: Number(fd.get('mdf3Precio')) || 0,
@@ -356,7 +458,38 @@ class PresuVozApp {
     this._updateAll(true);
   }
 
+  toggleClientMode(force) {
+    this.clientMode = typeof force === 'boolean' ? force : !this.clientMode;
+    document.body.classList.toggle('client-mode', this.clientMode);
+    this.els.btnClientMode.setAttribute('aria-pressed', String(this.clientMode));
+    this.els.btnClientModeLabel.textContent = this.clientMode ? 'Modo Cliente ✓' : 'Modo Cliente';
+
+    // Proteger desglose y márgenes cuando se muestra frente al cliente
+    if (this.clientMode) {
+      this.els.toggleShowBreakdown.checked = false;
+      this.els.toggleShowBreakdown.disabled = true;
+      if (this.els.breakdownToggleText) {
+        this.els.breakdownToggleText.textContent = 'Desglose protegido en Modo Cliente';
+      }
+      const activeTab = this.els.workspaceTabs.querySelector('.tab-btn.active')?.dataset.tab;
+      if (activeTab === 'bom' || activeTab === 'settings') {
+        this.switchTab('studio');
+      }
+      this.showToast('Modo Cliente activado: costos y márgenes ocultos');
+    } else {
+      this.els.toggleShowBreakdown.disabled = false;
+      this.els.toggleShowBreakdown.checked = this.showBreakdown;
+      if (this.els.breakdownToggleText) {
+        this.els.breakdownToggleText.textContent = 'Mostrar desglose en PDF';
+      }
+      this.showToast('Modo Taller restaurado');
+    }
+  }
+
   switchTab(tabName) {
+    if (this.clientMode && (tabName === 'bom' || tabName === 'settings')) {
+      tabName = 'studio';
+    }
     this.els.workspaceTabs.querySelectorAll('.tab-btn').forEach((b) => {
       const active = b.dataset.tab === tabName;
       b.classList.toggle('active', active);
@@ -648,7 +781,7 @@ class PresuVozApp {
 
   async _handleExportPdf() {
     try {
-      const snapshotDataUrl = this.studio3d.captureSnapshot();
+      const snapshotDataUrl = this.studio3d.captureSnapshot(104 / 72);
       const filename = exportQuotePDF({
         quoteNumber: this.quoteNumber,
         clientName: this.clientName.trim() || 'Cliente',
@@ -657,7 +790,7 @@ class PresuVozApp {
         bom: this.bom,
         settings: this.settings,
         snapshotDataUrl,
-        showBreakdown: this.showBreakdown
+        showBreakdown: this.clientMode ? false : this.showBreakdown
       });
       await this._saveCurrentQuote('enviado');
       this.showToast(`PDF generado: ${filename}`, 'success');
@@ -805,6 +938,21 @@ class PresuVozApp {
     setVal('senaPct', s.senaPct);
     setVal('sbUrl', s.sbUrl);
     setVal('sbKey', s.sbKey);
+    this.pendingLogoDataUrl = s.logoDataUrl || '';
+    this._updateLogoPreview();
+  }
+
+  _updateLogoPreview() {
+    if (!this.els.setLogoPreview || !this.els.btnClearLogo) return;
+    if (this.pendingLogoDataUrl) {
+      this.els.setLogoPreview.src = this.pendingLogoDataUrl;
+      this.els.setLogoPreview.hidden = false;
+      this.els.btnClearLogo.hidden = false;
+    } else {
+      this.els.setLogoPreview.removeAttribute('src');
+      this.els.setLogoPreview.hidden = true;
+      this.els.btnClearLogo.hidden = true;
+    }
   }
 
   showToast(message, type = 'info') {

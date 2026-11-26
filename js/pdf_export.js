@@ -23,10 +23,10 @@ function formatDateEs(date = new Date()) {
 
 function buildConfigSummary(params) {
   const items = [];
-  if (params.puertas > 0) items.push(`${params.puertas} puerta${params.puertas === 1 ? '' : 's'}${params.corredizas ? ' corredizas' : ''}`);
-  if (params.cajones > 0) items.push(`${params.cajones} cajón${params.cajones === 1 ? '' : 'es'}`);
-  if (params.estantes > 0) items.push(`${params.estantes} estante${params.estantes === 1 ? '' : 's'}`);
-  if (params.divisiones > 0) items.push(`${params.divisiones} div. vertical${params.divisiones === 1 ? '' : 'es'}`);
+  if (params.puertas > 0) items.push(`${params.puertas} ${params.puertas === 1 ? 'puerta' : 'puertas'}${params.corredizas ? ' corredizas' : ''}`);
+  if (params.cajones > 0) items.push(`${params.cajones} ${params.cajones === 1 ? 'cajón' : 'cajones'}`);
+  if (params.estantes > 0) items.push(`${params.estantes} ${params.estantes === 1 ? 'estante' : 'estantes'}`);
+  if (params.divisiones > 0) items.push(`${params.divisiones} div. ${params.divisiones === 1 ? 'vertical' : 'verticales'}`);
   if (params.mesada) items.push('Mesada incluida');
   if (params.patasHierro) items.push('Estructura hierro');
   if (params.nichoAbierto) items.push('Nicho abierto');
@@ -70,19 +70,41 @@ export function exportQuotePDF({
   doc.setFillColor(...alabaster);
   doc.rect(0, 4, 210, 34, 'F');
 
+  let headerTextX = 16;
+  if (settings.logoDataUrl && typeof settings.logoDataUrl === 'string' && settings.logoDataUrl.startsWith('data:image/')) {
+    try {
+      const logoProps = doc.getImageProperties(settings.logoDataUrl);
+      const lRatio = logoProps.width / Math.max(1, logoProps.height);
+      let lH = 18;
+      let lW = lH * lRatio;
+      if (lW > 26) {
+        lW = 26;
+        lH = lW / lRatio;
+      }
+      const lY = 4 + (34 - lH) / 2;
+      const fmt = settings.logoDataUrl.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
+      doc.addImage(settings.logoDataUrl, fmt, 16, lY, lW, lH, undefined, 'FAST');
+      headerTextX = 16 + lW + 4.5;
+    } catch (_) {
+      headerTextX = 16;
+    }
+  }
+
   doc.setTextColor(...ink);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.text(String(settings.nombreTaller || 'Atelier Madera & Oficio'), 16, 17);
+  doc.setFontSize(headerTextX > 20 ? 15.5 : 18);
+  const titleLines = doc.splitTextToSize(String(settings.nombreTaller || 'Atelier Madera & Oficio'), 132 - headerTextX);
+  doc.text(titleLines[0], headerTextX, 17);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
+  doc.setFontSize(9);
   doc.setTextColor(...muted);
   const subParts = [];
   if (settings.ciudad) subParts.push(settings.ciudad);
   if (settings.whatsapp) subParts.push(`WhatsApp: ${settings.whatsapp}`);
   if (settings.aliasPago) subParts.push(`Alias/CBU: ${settings.aliasPago}`);
-  doc.text(subParts.join('  ·  ') || 'Carpintería a medida y diseño 3D', 16, 24);
+  const subWrapped = doc.splitTextToSize(subParts.join('  ·  ') || 'Carpintería a medida y diseño 3D', 136 - headerTextX);
+  doc.text(subWrapped.slice(0, 2), headerTextX, 23.5);
 
   // Bloque derecho N° Presupuesto
   doc.setTextColor(...accent);
@@ -133,15 +155,20 @@ export function exportQuotePDF({
     try {
       const props = doc.getImageProperties(snapshotDataUrl);
       const ratio = props.width / props.height;
-      let drawW = imgBoxW - 4;
+      const pad = 1.2;
+      let drawW = imgBoxW - pad * 2;
       let drawH = drawW / ratio;
-      if (drawH > imgBoxH - 4) {
-        drawH = imgBoxH - 4;
+      if (drawH > imgBoxH - pad * 2) {
+        drawH = imgBoxH - pad * 2;
         drawW = drawH * ratio;
       }
       const dx = 16 + (imgBoxW - drawW) / 2;
       const dy = y + (imgBoxH - drawH) / 2;
       doc.addImage(snapshotDataUrl, 'PNG', dx, dy, drawW, drawH, undefined, 'FAST');
+      // Borde sutil encima para enmarcar el render limpio
+      doc.setDrawColor(214, 206, 194);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(16, y, imgBoxW, imgBoxH, 2.5, 2.5, 'S');
     } catch (e) {
       doc.setFontSize(9);
       doc.setTextColor(...muted);
@@ -258,100 +285,127 @@ export function exportQuotePDF({
 
   rows.forEach((r, idx) => {
     const detailLines = doc.splitTextToSize(r.detail, 130);
-    const rowH = Math.max(13, 8 + detailLines.length * 4.2);
+    const rowH = Math.max(11.5, 7 + detailLines.length * 3.8);
 
     doc.setFillColor(idx % 2 === 0 ? 255 : 250, idx % 2 === 0 ? 255 : 248, idx % 2 === 0 ? 255 : 243);
     doc.setDrawColor(228, 222, 212);
     doc.rect(16, y, 178, rowH, 'FD');
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
+    doc.setFontSize(9.2);
     doc.setTextColor(...ink);
-    doc.text(r.title, 20, y + 5.5);
+    doc.text(r.title, 20, y + 5.0);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.2);
+    doc.setFontSize(8.0);
     doc.setTextColor(...muted);
-    doc.text(detailLines, 20, y + 10.2);
+    doc.text(detailLines, 20, y + 9.2);
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(9.8);
     doc.setTextColor(...ink);
-    doc.text(formatMoney(r.amount, cur), 190, y + 6.5, { align: 'right' });
+    doc.text(formatMoney(r.amount, cur), 190, y + 6.0, { align: 'right' });
 
     y += rowH;
   });
 
   // Cuadro de Totales + Seña
-  y += 6;
+  y += 5;
   const boxX = 104;
   const boxW = 90;
   doc.setFillColor(...alabaster);
   doc.setDrawColor(...accent);
   doc.setLineWidth(0.5);
-  doc.roundedRect(boxX, y, boxW, 33, 2.5, 2.5, 'FD');
+  doc.roundedRect(boxX, y, boxW, 31, 2.5, 2.5, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
+  doc.setFontSize(9.8);
   doc.setTextColor(...ink);
-  doc.text('TOTAL PRESUPUESTADO', boxX + 5, y + 8);
-  doc.setFontSize(13.5);
+  doc.text('TOTAL PRESUPUESTADO', boxX + 5, y + 7.5);
+  doc.setFontSize(13);
   doc.setTextColor(...accent);
-  doc.text(formatMoney(bom.costos.precioFinal, cur), boxX + boxW - 5, y + 8.5, { align: 'right' });
+  doc.text(formatMoney(bom.costos.precioFinal, cur), boxX + boxW - 5, y + 8, { align: 'right' });
 
   doc.setDrawColor(218, 210, 198);
   doc.setLineWidth(0.25);
-  doc.line(boxX + 5, y + 12.5, boxX + boxW - 5, y + 12.5);
+  doc.line(boxX + 5, y + 11.5, boxX + boxW - 5, y + 11.5);
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(8.8);
   doc.setTextColor(...green);
-  doc.text(`Seña para congelar precio (${bom.costos.senaPct}%):`, boxX + 5, y + 19.5);
-  doc.text(formatMoney(bom.costos.sena, cur), boxX + boxW - 5, y + 19.5, { align: 'right' });
+  doc.text(`Seña para congelar precio (${bom.costos.senaPct}%):`, boxX + 5, y + 18.2);
+  doc.text(formatMoney(bom.costos.sena, cur), boxX + boxW - 5, y + 18.2, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(...muted);
-  doc.text('Saldo contra entrega:', boxX + 5, y + 27);
-  doc.text(formatMoney(bom.costos.saldo, cur), boxX + boxW - 5, y + 27, { align: 'right' });
+  doc.text('Saldo contra entrega:', boxX + 5, y + 25.2);
+  doc.text(formatMoney(bom.costos.saldo, cur), boxX + boxW - 5, y + 25.2, { align: 'right' });
 
   // Datos de pago a la izquierda del cuadro de totales
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(...ink);
-  doc.text('Datos para confirmar obra:', 16, y + 6);
+  doc.text('Datos para confirmar obra:', 16, y + 5.5);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
+  doc.setFontSize(8.4);
   doc.setTextColor(...muted);
   if (settings.aliasPago) {
-    doc.text(`Alias / CBU: ${settings.aliasPago}`, 16, y + 12);
+    doc.text(`Alias / CBU: ${settings.aliasPago}`, 16, y + 11.5);
   } else {
-    doc.text('Consultar datos bancarios / efectivo al confirmar.', 16, y + 12);
+    doc.text('Consultar datos bancarios / efectivo al confirmar.', 16, y + 11.5);
   }
   if (projectNotes) {
     const noteLines = doc.splitTextToSize(`Notas: ${projectNotes}`, 82);
-    doc.text(noteLines.slice(0, 3), 16, y + 19);
+    doc.text(noteLines.slice(0, 3), 16, y + 18);
   }
 
   // Condiciones generales al pie
-  y += 42;
+  y += 35.5;
   doc.setDrawColor(222, 215, 205);
   doc.line(16, y, 194, y);
-  y += 5;
+  y += 4.5;
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
+  doc.setFontSize(8.2);
   doc.setTextColor(...brass);
   doc.text('CONDICIONES Y VALIDEZ', 16, y);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
+  doc.setFontSize(8.0);
   doc.setTextColor(...muted);
   const termsLines = doc.splitTextToSize(String(settings.condiciones || ''), 178);
-  doc.text(termsLines.slice(0, 4), 16, y + 5);
+  const shownTerms = termsLines.slice(0, 3);
+  doc.text(shownTerms, 16, y + 4.3);
 
-  doc.setFontSize(7.8);
+  // Bloque formal de Conformidad y Aceptación del Cliente
+  const signY = Math.min(263, Math.max(255, y + 5 + shownTerms.length * 3.6 + 3));
+  doc.setFillColor(...alabaster);
+  doc.setDrawColor(214, 206, 194);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(16, signY, 178, 21, 2, 2, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(...accent);
+  doc.text('CONFORMIDAD Y ACEPTACIÓN DEL CLIENTE', 20, signY + 5);
+
+  doc.setDrawColor(168, 160, 148);
+  doc.setLineWidth(0.3);
+  // 3 campos de firma en obra
+  doc.line(20, signY + 14.5, 86, signY + 14.5);
+  doc.line(94, signY + 14.5, 154, signY + 14.5);
+  doc.line(162, signY + 14.5, 190, signY + 14.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...muted);
+  doc.text('Firma del Cliente', 53, signY + 18.5, { align: 'center' });
+  doc.text('Aclaración / DNI', 124, signY + 18.5, { align: 'center' });
+  doc.text('Fecha', 176, signY + 18.5, { align: 'center' });
+
+  doc.setFontSize(7.5);
   doc.setTextColor(145, 138, 130);
-  doc.text(`Generado con ${settings.nombreTaller || 'PresuVoz Pro'} · Estudio 3D Paramétrico`, 105, 287, { align: 'center' });
+  doc.text(`Generado con ${settings.nombreTaller || 'PresuVoz Pro'} · Estudio 3D Paramétrico`, 105, 290, { align: 'center' });
 
   const safeClient = String(clientName || 'Cliente').replace(/[^a-zA-Z0-9_-]+/g, '_');
   const filename = `Presupuesto_${quoteNumber}_${safeClient}.pdf`;

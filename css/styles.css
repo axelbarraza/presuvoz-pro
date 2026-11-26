@@ -45,7 +45,7 @@ html, body {
   margin: 0;
   padding: 0;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   background-color: var(--bg-alabaster);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -62,14 +62,22 @@ button, input, select, textarea {
 .app-shell {
   min-height: 100vh;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
 
+@media (min-width: 1024px) {
+  .app-shell {
+    height: 100vh;
+    max-height: 100vh;
+    overflow: hidden;
+  }
+}
+
 /* ==================== TOPBAR ==================== */
 .topbar {
-  height: var(--topbar-h);
+  min-height: var(--topbar-h);
   padding: 0 20px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-soft);
@@ -80,7 +88,55 @@ button, input, select, textarea {
   position: sticky;
   top: 0;
   z-index: 40;
+  flex-shrink: 0;
 }
+
+/* ==================== BANNER DEMO SUTIL ==================== */
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 20px;
+  background: #F4ECE0;
+  border-bottom: 1px solid rgba(180, 123, 50, 0.28);
+  color: var(--ink);
+  font-size: 0.81rem;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.demo-banner[hidden] { display: none; }
+
+.demo-banner-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.demo-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-laton);
+  flex-shrink: 0;
+}
+
+.demo-banner-close {
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink-secondary);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.demo-banner-close:hover { background: #FFFFFF; color: var(--ink); }
 
 .topbar-brand {
   display: flex;
@@ -262,11 +318,11 @@ button, input, select, textarea {
 
 /* ==================== LAYOUT SPLIT STUDIO (55% / 45%) ==================== */
 .studio-layout {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 55% 45%;
   grid-template-rows: minmax(0, 1fr);
-  height: calc(100vh - var(--topbar-h));
-  max-height: calc(100vh - var(--topbar-h));
   overflow: hidden;
 }
 
@@ -293,6 +349,17 @@ button, input, select, textarea {
   overflow: hidden;
   background:
     radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, 0.9) 0%, rgba(239, 234, 224, 0.75) 100%);
+  transition: background 0.22s ease;
+}
+
+.studio-stage.theme-blueprint .stage-canvas-wrap {
+  background-color: #F3F1EC;
+  background-image:
+    linear-gradient(to right, rgba(28, 25, 23, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(28, 25, 23, 0.055) 1px, transparent 1px),
+    linear-gradient(to right, rgba(139, 90, 43, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 90, 43, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
 }
 
 #studioCanvas {
@@ -312,7 +379,39 @@ button, input, select, textarea {
   top: 14px;
   left: 14px;
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   pointer-events: none;
+}
+
+.scene-theme-toggle {
+  pointer-events: auto;
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+  box-shadow: var(--shadow-hud);
+}
+
+.scene-theme-btn {
+  border: none;
+  background: transparent;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.scene-theme-btn.active {
+  background: var(--accent-nogal);
+  color: #FFFFFF;
 }
 
 .hud-top-right {
@@ -1128,6 +1227,49 @@ button, input, select, textarea {
   justify-content: flex-end;
 }
 
+.logo-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.logo-preview-img {
+  height: 44px;
+  max-width: 110px;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid var(--border-soft);
+  background: #FFFFFF;
+  padding: 3px;
+}
+
+.input-file-clean {
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  max-width: 100%;
+}
+
+/* ==================== MODO CLIENTE (OBRA / SHOWROOM) ==================== */
+#btnClientMode[aria-pressed="true"] {
+  background: var(--accent-taller);
+  border-color: var(--accent-taller);
+  color: #FFFFFF;
+}
+
+body.client-mode .tab-btn[data-tab="bom"],
+body.client-mode .tab-btn[data-tab="settings"],
+body.client-mode #tab-bom,
+body.client-mode #tab-settings,
+body.client-mode #livePlatesTag {
+  display: none !important;
+}
+
+body.client-mode #breakdownToggleLabel {
+  opacity: 0.52;
+  pointer-events: none;
+}
+
 /* ==================== BARRA INFERIOR PRECIO VIVO ==================== */
 .live-quote-bar {
   background: var(--bg-card);
@@ -1192,15 +1334,19 @@ button, input, select, textarea {
 .pt-md { padding-top: 14px; }
 .border-top { border-top: 1px solid var(--border-soft); }
 
+.show-xs { display: none; }
+.hide-xs { display: inline; }
+
 .toast-container {
   position: fixed;
-  bottom: 84px;
+  top: 72px;
   right: 20px;
   z-index: 90;
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-width: 340px;
+  pointer-events: none;
 }
 
 .toast {
@@ -1212,6 +1358,7 @@ button, input, select, textarea {
   font-weight: 500;
   box-shadow: 0 10px 26px rgba(28, 25, 23, 0.22);
   border-left: 4px solid var(--accent-laton);
+  pointer-events: none;
 }
 
 .toast.success { border-left-color: #5FA667; }
@@ -1237,11 +1384,12 @@ button, input, select, textarea {
     border-bottom: 1px solid var(--border-soft);
   }
 
-  .hud-top-left { top: 8px; left: 8px; max-width: 48%; }
-  .hud-top-right { top: 8px; right: 8px; max-width: 48%; }
+  .hud-top-left { top: 8px; left: 8px; max-width: 50%; gap: 4px; }
+  .hud-top-right { top: 8px; right: 8px; max-width: 46%; }
   .hud-dims-card { padding: 6px 9px; }
   .hud-tpl-name { font-size: 0.82rem; }
   .hud-dims-mono { font-size: 0.82rem; }
+  .scene-theme-btn { padding: 3px 7px; font-size: 0.68rem; }
   .hud-finish-card { padding: 6px 8px; gap: 4px; }
   .hud-finish-label { font-size: 0.68rem; }
   .finish-swatches { gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
@@ -1263,9 +1411,11 @@ button, input, select, textarea {
     top: var(--topbar-h);
     z-index: 30;
     overflow-x: auto;
+    scrollbar-width: none;
     padding: 6px 10px 0;
     max-width: 100%;
   }
+  .workspace-tabs::-webkit-scrollbar { display: none; }
 
   .workspace-scroll {
     overflow: visible;
@@ -1294,4 +1444,96 @@ button, input, select, textarea {
   .voice-controls-row { flex-direction: column; }
   .btn-mic { justify-content: center; }
   .live-deposit-tag { display: none; }
+}
+
+@media (max-width: 639px) {
+  .show-xs { display: inline; }
+  .hide-xs { display: none; }
+
+  /* Topbar de 2 filas limpias en móvil: nombre completo del taller sin truncar */
+  .topbar {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .brand-title-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .brand-name {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: 1.04rem;
+    line-height: 1.2;
+  }
+
+  .brand-sub-row {
+    flex-wrap: wrap;
+    font-size: 0.74rem;
+    margin-top: 2px;
+  }
+
+  .topbar-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .topbar-actions .btn {
+    padding: 7px 6px;
+    font-size: 0.74rem;
+    gap: 4px;
+    min-height: 36px;
+  }
+
+  .topbar-actions .btn span {
+    display: inline;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-actions .btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .demo-banner {
+    padding: 7px 12px;
+    font-size: 0.76rem;
+  }
+
+  /* Al no ser sticky la topbar en móvil, las pestañas se fijan arriba del todo */
+  .workspace-tabs {
+    top: 0;
+    padding: 6px 6px 0;
+    gap: 2px;
+    justify-content: space-between;
+  }
+
+  .tab-btn {
+    padding: 9px 7px;
+    font-size: 0.78rem;
+    gap: 4px;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .toast-container {
+    top: 12px;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translateX(-50%);
+    width: min(92vw, 360px);
+    max-width: none;
+  }
 }

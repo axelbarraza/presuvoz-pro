@@ -47,13 +47,17 @@
             <span class="dot-sep" aria-hidden="true">•</span>
             <span id="syncBadge" class="sync-badge" data-status="local">
               <span class="sync-dot"></span>
-              <span class="sync-label">Modo Local Offline</span>
+              <span class="sync-label">✓ Estudio Listo</span>
             </span>
           </div>
         </div>
       </div>
 
       <div class="topbar-actions">
+        <button type="button" id="btnClientMode" class="btn btn-ghost" aria-pressed="false" title="Presentar al cliente sin mostrar costos internos">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+          <span id="btnClientModeLabel">Modo Cliente</span>
+        </button>
         <button type="button" id="btnNewProject" class="btn btn-ghost" title="Reiniciar diseño actual">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
           <span>Nuevo</span>
@@ -69,19 +73,32 @@
       </div>
     </header>
 
+    <!-- Banner sutil de vista previa personalizada (solo cuando ?n= sin ?lic=) -->
+    <div id="demoPreviewBanner" class="demo-banner" hidden>
+      <div class="demo-banner-content">
+        <span class="demo-dot" aria-hidden="true"></span>
+        <span id="demoBannerText">Vista previa personalizada · Guardado y PDF activos en demo</span>
+      </div>
+      <button type="button" id="btnDismissDemoBanner" class="demo-banner-close" aria-label="Cerrar aviso">✕</button>
+    </div>
+
     <!-- Layout Principal Dividido: 55% Escenario 3D + 45% Estudio y Presupuesto -->
     <main class="studio-layout">
       <!-- PANEL IZQUIERDO: Escenario 3D Interactivo -->
-      <section class="studio-stage" aria-label="Visor 3D Paramétrico">
+      <section class="studio-stage" id="studioStage" aria-label="Visor 3D Paramétrico">
         <div class="stage-canvas-wrap">
           <canvas id="studioCanvas" aria-label="Modelo 3D del mueble"></canvas>
 
-          <!-- HUD Superior Izquierdo: Medidas Vivas -->
+          <!-- HUD Superior Izquierdo: Medidas Vivas + Fondo Showroom / Plano Técnico -->
           <div class="hud-top-left">
             <div class="hud-card hud-dims-card">
               <span id="hudTemplate" class="hud-tpl-name">Bajo Mesada</span>
               <span id="hudDimensions" class="hud-dims-mono">200 × 85 × 60 cm</span>
               <span class="hud-thickness">Placa 18mm · Fondo 3mm</span>
+            </div>
+            <div class="scene-theme-toggle" id="sceneThemeToggle" role="group" aria-label="Estilo de fondo 3D">
+              <button type="button" class="scene-theme-btn active" data-scene-style="showroom">Showroom</button>
+              <button type="button" class="scene-theme-btn" data-scene-style="blueprint">Plano Técnico</button>
             </div>
           </div>
 
@@ -116,10 +133,10 @@
       <section class="workspace-panel" aria-label="Estudio de Diseño y Presupuestación">
         <!-- Navegación de Pestañas -->
         <nav class="workspace-tabs" id="workspaceTabs" role="tablist">
-          <button type="button" class="tab-btn active" data-tab="studio" role="tab" aria-selected="true">Estudio y Voz</button>
+          <button type="button" class="tab-btn active" data-tab="studio" role="tab" aria-selected="true">Estudio <span class="hide-xs">y Voz</span><span class="show-xs">3D</span></button>
           <button type="button" class="tab-btn" data-tab="bom" role="tab" aria-selected="false">Despiece</button>
-          <button type="button" class="tab-btn" data-tab="quotes" role="tab" aria-selected="false">Presupuestos <span id="quotesCountBadge" class="tab-count">0</span></button>
-          <button type="button" class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Costos y Taller</button>
+          <button type="button" class="tab-btn" data-tab="quotes" role="tab" aria-selected="false">Presup<span class="hide-xs">uestos</span><span class="show-xs">.</span> <span id="quotesCountBadge" class="tab-count">0</span></button>
+          <button type="button" class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Costos<span class="hide-xs"> y Taller</span></button>
         </nav>
 
         <div class="workspace-scroll">
@@ -187,9 +204,9 @@
             <div class="card">
               <div class="card-header-row">
                 <h2 class="card-title">Cliente y Emisión</h2>
-                <label class="toggle-inline">
+                <label class="toggle-inline" id="breakdownToggleLabel">
                   <input type="checkbox" id="toggleShowBreakdown" />
-                  <span>Mostrar desglose en PDF</span>
+                  <span id="breakdownToggleText">Mostrar desglose en PDF</span>
                 </label>
               </div>
 
@@ -319,6 +336,14 @@
                   <div class="form-field">
                     <label for="setValidezDias">Validez presupuesto (días)</label>
                     <input type="number" id="setValidezDias" name="validezDias" class="input-field" min="1" max="60" />
+                  </div>
+                </div>
+                <div class="form-field mt-sm">
+                  <label for="setLogoFile">Logo del taller para PDF A4 (opcional)</label>
+                  <div class="logo-upload-row">
+                    <img id="setLogoPreview" class="logo-preview-img" alt="Logo del taller" hidden />
+                    <input type="file" id="setLogoFile" accept="image/*" class="input-file-clean" />
+                    <button type="button" id="btnClearLogo" class="btn btn-ghost btn-sm" hidden>Quitar logo</button>
                   </div>
                 </div>
                 <div class="form-field mt-sm">

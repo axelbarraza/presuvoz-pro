@@ -315,6 +315,7 @@ export const DEFAULT_SETTINGS = {
   whatsapp: '',
   aliasPago: '',
   licencia: 'PRO-ATELIER',
+  logoDataUrl: '',
   condiciones: 'Presupuesto válido por el plazo indicado. Seña para congelar precio de placas y herrajes. Saldo al momento de entrega / instalación.',
   ...CURRENCY_PRESETS.ARS,
   desperdicioPct: 12,
