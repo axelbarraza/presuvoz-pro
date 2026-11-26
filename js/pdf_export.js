@@ -164,7 +164,8 @@ export function exportQuotePDF({
       }
       const dx = 16 + (imgBoxW - drawW) / 2;
       const dy = y + (imgBoxH - drawH) / 2;
-      doc.addImage(snapshotDataUrl, 'PNG', dx, dy, drawW, drawH, undefined, 'FAST');
+      const snapFmt = snapshotDataUrl.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
+      doc.addImage(snapshotDataUrl, snapFmt, dx, dy, drawW, drawH, undefined, 'FAST');
       // Borde sutil encima para enmarcar el render limpio
       doc.setDrawColor(214, 206, 194);
       doc.setLineWidth(0.3);

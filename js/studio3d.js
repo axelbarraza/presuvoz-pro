@@ -1233,8 +1233,8 @@ export class Studio3DEngine {
 
   captureSnapshot(targetAspect = 104 / 72) {
     if (!this.canvas) return null;
-    const snapW = 1300;
-    const snapH = Math.round(snapW / targetAspect); // 900 exacto para 104x72mm del PDF
+    const snapW = 1040;
+    const snapH = Math.round(snapW / targetAspect); // 720 exacto para 104x72mm del PDF
     const bgHex = this.sceneStyle === 'blueprint' ? '#F3F1EC' : '#F7F4EE';
 
     if (this.mode === 'webgl' && this.renderer && this.scene && this.camera && this.THREE) {
@@ -1259,7 +1259,7 @@ export class Studio3DEngine {
         ctx.fillStyle = bgHex;
         ctx.fillRect(0, 0, snapW, snapH);
         ctx.drawImage(this.canvas, 0, 0, snapW, snapH);
-        return outCanvas.toDataURL('image/png');
+        return outCanvas.toDataURL('image/jpeg', 0.92);
       } finally {
         this.scene.background = prevBg;
         this.camera.aspect = prevAspect;
@@ -1286,7 +1286,7 @@ export class Studio3DEngine {
       const dw = srcW * scale;
       const dh = srcH * scale;
       ctx.drawImage(this.canvas, (snapW - dw) / 2, (snapH - dh) / 2, dw, dh);
-      return outCanvas.toDataURL('image/png');
+      return outCanvas.toDataURL('image/jpeg', 0.92);
     }
 
     return null;
