@@ -44,6 +44,8 @@
 html, body {
   margin: 0;
   padding: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   background-color: var(--bg-alabaster);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -59,6 +61,8 @@ button, input, select, textarea {
 
 .app-shell {
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -1216,7 +1220,7 @@ button, input, select, textarea {
 /* ==================== RESPONSIVE MÓVIL (CARPINTERO EN OBRA) ==================== */
 @media (max-width: 1023px) {
   .studio-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
     height: auto;
     max-height: none;
@@ -1224,24 +1228,32 @@ button, input, select, textarea {
   }
 
   .studio-stage {
-    height: 40vh;
-    min-height: 270px;
-    max-height: 360px;
+    min-width: 0;
+    height: 44vh;
+    min-height: 290px;
+    max-height: 380px;
     padding: 8px;
     border-right: none;
     border-bottom: 1px solid var(--border-soft);
   }
 
-  .hud-top-left { top: 8px; left: 8px; }
-  .hud-top-right { top: 8px; right: 8px; }
-  .hud-dims-card { padding: 7px 10px; }
-  .hud-dims-mono { font-size: 0.9rem; }
+  .hud-top-left { top: 8px; left: 8px; max-width: 48%; }
+  .hud-top-right { top: 8px; right: 8px; max-width: 48%; }
+  .hud-dims-card { padding: 6px 9px; }
+  .hud-tpl-name { font-size: 0.82rem; }
+  .hud-dims-mono { font-size: 0.82rem; }
+  .hud-finish-card { padding: 6px 8px; gap: 4px; }
+  .hud-finish-label { font-size: 0.68rem; }
+  .finish-swatches { gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .swatch-btn { width: 19px; height: 19px; }
   .hud-thickness, .hud-gesture-hint { display: none; }
-  .hud-bottom-bar { bottom: 8px; left: 8px; right: 8px; }
-  .view-btn { padding: 6px 8px; font-size: 0.75rem; }
-  .btn-interior { padding: 7px 10px; font-size: 0.77rem; }
+  .hud-bottom-bar { bottom: 8px; left: 8px; right: 8px; gap: 6px; }
+  .view-presets { padding: 3px; gap: 2px; }
+  .view-btn { padding: 5px 7px; font-size: 0.72rem; }
+  .btn-interior { padding: 6px 9px; font-size: 0.72rem; gap: 5px; }
 
   .workspace-panel {
+    min-width: 0;
     height: auto;
     overflow: visible;
   }
@@ -1252,12 +1264,18 @@ button, input, select, textarea {
     z-index: 30;
     overflow-x: auto;
     padding: 6px 10px 0;
+    max-width: 100%;
   }
 
   .workspace-scroll {
     overflow: visible;
     padding: 12px 12px 92px;
+    min-width: 0;
   }
+
+  .card { min-width: 0; padding: 14px; }
+  .voice-input-group { flex-direction: column; min-width: 0; }
+  .parsed-feedback { flex-wrap: wrap; word-break: break-word; }
 
   .live-quote-bar {
     position: fixed;
@@ -1268,7 +1286,7 @@ button, input, select, textarea {
     padding: 10px 14px;
   }
 
-  .topbar { padding: 0 12px; }
+  .topbar { padding: 0 12px; gap: 8px; }
   .topbar-actions .btn span { display: none; }
   .template-grid { grid-template-columns: repeat(2, 1fr); }
   .kpi-strip { grid-template-columns: repeat(2, 1fr); }
