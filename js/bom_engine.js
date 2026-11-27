@@ -1,12 +1,39 @@
 /**
- * PresuVoz Pro — Motor Paramétrico de Despiece (BOM) y Costos de Taller
+ * PresuVoz Pro — Motor Paramétrico de Despiece (BOM), Costos y Storage Seguro
  * Placa estándar melamina 18mm & MDF 3mm: 275 x 183 cm = 5.0325 m²
  */
 
-export const BOARD_AREA_M2 = 2.75 * 1.83; // 5.0325 m²
-export const BOARD_THICKNESS_CM = 1.8;
+(function (PV) {
+  'use strict';
 
-export const FINISHES = {
+  const memStore = new Map();
+  PV.Storage = {
+    get(key) {
+      try {
+        return window.localStorage ? window.localStorage.getItem(key) : (memStore.get(key) ?? null);
+      } catch (_) {
+        return memStore.get(key) ?? null;
+      }
+    },
+    set(key, value) {
+      const str = String(value);
+      memStore.set(key, str);
+      try {
+        if (window.localStorage) window.localStorage.setItem(key, str);
+      } catch (_) {}
+    },
+    remove(key) {
+      memStore.delete(key);
+      try {
+        if (window.localStorage) window.localStorage.removeItem(key);
+      } catch (_) {}
+    }
+  };
+
+  const BOARD_AREA_M2 = 2.75 * 1.83; // 5.0325 m²
+  const BOARD_THICKNESS_CM = 1.8;
+
+  const FINISHES = {
   blanco_mate: {
     id: 'blanco_mate',
     label: 'Blanco Liso',
@@ -81,7 +108,7 @@ export const FINISHES = {
   }
 };
 
-export const TEMPLATES = {
+const TEMPLATES = {
   bajo_mesada: {
     id: 'bajo_mesada',
     name: 'Bajo Mesada',
@@ -264,7 +291,7 @@ export const TEMPLATES = {
   }
 };
 
-export const CURRENCY_PRESETS = {
+const CURRENCY_PRESETS = {
   ARS: {
     moneda: 'ARS',
     placa18Precio: 68500,
@@ -309,7 +336,7 @@ export const CURRENCY_PRESETS = {
   }
 };
 
-export const DEFAULT_SETTINGS = {
+const DEFAULT_SETTINGS = {
   nombreTaller: 'Atelier Madera & Oficio',
   ciudad: 'Buenos Aires',
   whatsapp: '',
@@ -332,7 +359,7 @@ function clampNumber(val, min, max, fallback) {
   return Math.min(max, Math.max(min, Math.round(num)));
 }
 
-export function clampParams(rawParams = {}) {
+function clampParams(rawParams = {}) {
   const tplKey = TEMPLATES[rawParams.template] ? rawParams.template : 'bajo_mesada';
   const tpl = TEMPLATES[tplKey];
   const defs = tpl.defaults;
@@ -428,7 +455,7 @@ function roundMoneyNice(value, currency) {
   return Math.round(value / 100) * 100;
 }
 
-export function formatMoney(amount, currency = 'ARS') {
+function formatMoney(amount, currency = 'ARS') {
   const num = Number(amount) || 0;
   if (currency === 'USD') {
     return `US$ ${new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.round(num))}`;
@@ -439,7 +466,7 @@ export function formatMoney(amount, currency = 'ARS') {
   return `$ ${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(Math.round(num))}`;
 }
 
-export function calculateBOM(rawParams, rawSettings = DEFAULT_SETTINGS) {
+function calculateBOM(rawParams, rawSettings = DEFAULT_SETTINGS) {
   const params = clampParams(rawParams);
   const s = { ...DEFAULT_SETTINGS, ...rawSettings };
   const T = BOARD_THICKNESS_CM; // 1.8
@@ -780,3 +807,16 @@ export function calculateBOM(rawParams, rawSettings = DEFAULT_SETTINGS) {
     }
   };
 }
+
+  PV.BOM = {
+    BOARD_AREA_M2,
+    BOARD_THICKNESS_CM,
+    FINISHES,
+    TEMPLATES,
+    CURRENCY_PRESETS,
+    DEFAULT_SETTINGS,
+    clampParams,
+    formatMoney,
+    calculateBOM
+  };
+})(window.PresuVoz = window.PresuVoz || {});

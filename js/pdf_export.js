@@ -1,8 +1,11 @@
 /**
- * PresuVoz Pro — Exportador Editorial PDF A4 (jsPDF 2.5.1) + Mensajes WhatsApp
+ * PresuVoz Pro — Exportador Editorial PDF A4 (jsPDF) + Mensajes WhatsApp
  */
 
-import { TEMPLATES, FINISHES, formatMoney } from './bom_engine.js';
+(function (PV) {
+  'use strict';
+
+  const { TEMPLATES, FINISHES, formatMoney } = PV.BOM;
 
 function hexToRgb(hex) {
   const clean = String(hex || '#8B5A2B').replace('#', '');
@@ -33,7 +36,7 @@ function buildConfigSummary(params) {
   return items.length ? items.join(' · ') : 'Estructura estándar';
 }
 
-export function exportQuotePDF({
+function exportQuotePDF({
   quoteNumber = 'PV-1001',
   clientName = 'Cliente',
   clientPhone = '',
@@ -414,7 +417,7 @@ export function exportQuotePDF({
   return filename;
 }
 
-export function buildWhatsAppQuoteMessage({ quoteNumber, clientName, bom, settings }) {
+function buildWhatsAppQuoteMessage({ quoteNumber, clientName, bom, settings }) {
   const p = bom.params;
   const tpl = TEMPLATES[p.template];
   const finish = FINISHES[p.acabado] || FINISHES.roble_kendal;
@@ -441,7 +444,7 @@ export function buildWhatsAppQuoteMessage({ quoteNumber, clientName, bom, settin
   return lines.join('\n');
 }
 
-export function buildWhatsAppFollowupMessage({ quote, settings }) {
+function buildWhatsAppFollowupMessage({ quote, settings }) {
   const p = quote.params;
   const tpl = TEMPLATES[p?.template] || TEMPLATES.bajo_mesada;
   const cur = quote.currency || settings.moneda || 'ARS';
@@ -455,7 +458,7 @@ export function buildWhatsAppFollowupMessage({ quote, settings }) {
   ].join('\n');
 }
 
-export async function openWhatsApp({ phone = '', text, preferWebShare = false }) {
+async function openWhatsApp({ phone = '', text, preferWebShare = false }) {
   if (preferWebShare && navigator.share) {
     try {
       await navigator.share({ title: 'Presupuesto Carpintería', text });
@@ -470,3 +473,11 @@ export async function openWhatsApp({ phone = '', text, preferWebShare = false })
   window.open(url, '_blank', 'noopener,noreferrer');
   return { method: 'wa.me', url };
 }
+
+  PV.PDF = {
+    exportQuotePDF,
+    buildWhatsAppQuoteMessage,
+    buildWhatsAppFollowupMessage,
+    openWhatsApp
+  };
+})(window.PresuVoz = window.PresuVoz || {});

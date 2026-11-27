@@ -2,7 +2,10 @@
  * PresuVoz Pro — Parser NLP Determinista en Español + Controlador Web Speech API
  */
 
-import { TEMPLATES, FINISHES, clampParams } from './bom_engine.js';
+(function (PV) {
+  'use strict';
+
+  const { TEMPLATES, FINISHES, clampParams } = PV.BOM;
 
 const NUMBER_WORDS = {
   cero: 0, sin: 0, ningun: 0, ninguna: 0, ninguno: 0,
@@ -107,7 +110,7 @@ function toCentimeters(num, unitStr) {
   return Math.round(num);
 }
 
-export function parseVoiceCommand(rawText, currentParams = TEMPLATES.bajo_mesada.defaults) {
+function parseVoiceCommand(rawText, currentParams = TEMPLATES.bajo_mesada.defaults) {
   const original = String(rawText || '').trim();
   if (!original) {
     return {
@@ -315,7 +318,7 @@ export function parseVoiceCommand(rawText, currentParams = TEMPLATES.bajo_mesada
   };
 }
 
-export class VoiceController {
+class VoiceController {
   constructor({ onStateChange, onInterim, onResult, onError } = {}) {
     this.onStateChange = onStateChange || (() => {});
     this.onInterim = onInterim || (() => {});
@@ -408,3 +411,9 @@ export class VoiceController {
     this.onStateChange('idle');
   }
 }
+
+  PV.Voice = {
+    parseVoiceCommand,
+    VoiceController
+  };
+})(window.PresuVoz = window.PresuVoz || {});

@@ -4,475 +4,567 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#8B5A2B" />
-  <meta name="description" content="PresuVoz Pro — Presupuestador por voz, estudio 3D paramétrico, despiece automático y exportación PDF A4 para carpintería a medida." />
-  <title>PresuVoz Pro — Estudio 3D y Presupuestos de Carpintería</title>
+  <meta name="description" content="PresuVoz Pro — Estudio 3D paramétrico, presupuestos por voz, despiece automático y exportación PDF A4 para carpintería a medida." />
+  <title>PresuVoz Pro — Atelier de Carpintería</title>
 
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <script>
+    if (/^https?:$/.test(window.location.protocol)) {
+      var manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = './manifest.webmanifest';
+      document.head.appendChild(manifestLink);
+    }
+  </script>
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
 
-  <!-- Tipografías editoriales Atelier Madera & Arquitectura -->
+  <!-- Tipografías opcionales Warm Minimal Atelier (con fallback limpio offline/file://) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <!-- Importmap para Three.js ESM + OrbitControls sin errores CORS -->
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
-      }
-    }
-  </script>
-
-  <!-- jsPDF 2.5.1 para exportación editorial A4 -->
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Barra Superior Minimalista del Taller -->
+    <!-- Topbar Silenciosa (56px desktop, 2 filas limpias en móvil) -->
     <header class="topbar">
       <div class="topbar-brand">
-        <img src="./assets/icon.svg" alt="PresuVoz Pro" class="brand-logo" width="36" height="36" />
+        <img src="./assets/icon.svg" alt="PresuVoz" class="brand-logo" width="30" height="30" />
         <div class="brand-meta">
-          <div class="brand-title-row">
-            <h1 id="brandName" class="brand-name">Atelier Madera &amp; Oficio</h1>
-            <span class="pro-badge">PresuVoz Pro</span>
-          </div>
-          <div class="brand-sub-row">
-            <span id="brandCity" class="brand-city">Buenos Aires</span>
-            <span class="dot-sep" aria-hidden="true">•</span>
-            <span id="syncBadge" class="sync-badge" data-status="local">
-              <span class="sync-dot"></span>
-              <span class="sync-label">✓ Estudio Listo</span>
-            </span>
-          </div>
+          <h1 id="brandName" class="brand-name">Atelier Madera &amp; Oficio</h1>
+          <span id="brandCity" class="brand-city">Buenos Aires</span>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <button type="button" id="btnClientMode" class="btn btn-ghost" aria-pressed="false" title="Presentar al cliente sin mostrar costos internos">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+        <button type="button" id="btnClientMode" class="btn-top" aria-pressed="false" title="Ocultar costos internos frente al cliente">
+          <span class="top-btn-dot" aria-hidden="true"></span>
           <span id="btnClientModeLabel">Modo Cliente</span>
         </button>
-        <button type="button" id="btnNewProject" class="btn btn-ghost" title="Reiniciar diseño actual">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-          <span>Nuevo</span>
+
+        <button type="button" id="btnOpenTaller" class="btn-top btn-top-outline" title="Presupuestos, Despiece, Costos y Usuarios">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Panel Taller</span>
+          <span id="quotesCountBadge" class="top-count" hidden>0</span>
         </button>
-        <button type="button" id="btnSaveQuoteTop" class="btn btn-secondary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-          <span>Guardar</span>
-        </button>
-        <button type="button" id="btnExportPdfTop" class="btn btn-primary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          <span>PDF A4</span>
+
+        <button type="button" id="btnAuthOpen" class="btn-top btn-top-account" title="Cuenta y Equipo">
+          <span id="authAvatar" class="account-avatar" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <span id="btnAuthLabel">Cuenta</span>
         </button>
       </div>
     </header>
 
-    <!-- Banner sutil de vista previa personalizada (solo cuando ?n= sin ?lic=) -->
-    <div id="demoPreviewBanner" class="demo-banner" hidden>
-      <div class="demo-banner-content">
-        <span class="demo-dot" aria-hidden="true"></span>
+    <!-- Banner sutil de vista previa personalizada (?n= sin ?lic=) -->
+    <div id="demoPreviewBanner" class="subtle-banner" hidden>
+      <div class="subtle-banner-text">
+        <span class="banner-dot" aria-hidden="true"></span>
         <span id="demoBannerText">Vista previa personalizada · Guardado y PDF activos en demo</span>
       </div>
-      <button type="button" id="btnDismissDemoBanner" class="demo-banner-close" aria-label="Cerrar aviso">✕</button>
+      <button type="button" id="btnDismissDemoBanner" class="banner-close" aria-label="Cerrar aviso">✕</button>
     </div>
 
-    <!-- Layout Principal Dividido: 55% Escenario 3D + 45% Estudio y Presupuesto -->
+    <!-- Banner amigable de activación por ?email= -->
+    <div id="emailActivateBanner" class="subtle-banner subtle-banner-action" hidden>
+      <div class="subtle-banner-text">
+        <span class="banner-dot banner-dot-green" aria-hidden="true"></span>
+        <span id="emailActivateText">Activá tu cuenta en 1 clic</span>
+      </div>
+      <div class="banner-actions">
+        <button type="button" id="btnActivateEmailAccount" class="btn-inline-accent">Activar Cuenta</button>
+        <button type="button" id="btnDismissEmailBanner" class="banner-close" aria-label="Cerrar aviso">✕</button>
+      </div>
+    </div>
+
+    <!-- Layout Principal Galería (62% Visor 3D + 38% Estudio Tranquilo) -->
     <main class="studio-layout">
-      <!-- PANEL IZQUIERDO: Escenario 3D Interactivo -->
+      <!-- ESCENARIO 3D GALERÍA -->
       <section class="studio-stage" id="studioStage" aria-label="Visor 3D Paramétrico">
         <div class="stage-canvas-wrap">
           <canvas id="studioCanvas" aria-label="Modelo 3D del mueble"></canvas>
 
-          <!-- HUD Superior Izquierdo: Medidas Vivas + Fondo Showroom / Plano Técnico -->
+          <!-- Control Flotante 1 (Arriba Izquierda): Medidas + Showroom/Plano -->
           <div class="hud-top-left">
-            <div class="hud-card hud-dims-card">
+            <div class="hud-pill-info">
               <span id="hudTemplate" class="hud-tpl-name">Bajo Mesada</span>
+              <span class="hud-sep" aria-hidden="true">·</span>
               <span id="hudDimensions" class="hud-dims-mono">200 × 85 × 60 cm</span>
-              <span class="hud-thickness">Placa 18mm · Fondo 3mm</span>
             </div>
-            <div class="scene-theme-toggle" id="sceneThemeToggle" role="group" aria-label="Estilo de fondo 3D">
+            <div class="scene-theme-toggle" id="sceneThemeToggle" role="group" aria-label="Estilo de escena">
               <button type="button" class="scene-theme-btn active" data-scene-style="showroom">Showroom</button>
-              <button type="button" class="scene-theme-btn" data-scene-style="blueprint">Plano Técnico</button>
+              <button type="button" class="scene-theme-btn" data-scene-style="blueprint">Plano</button>
             </div>
           </div>
 
-          <!-- HUD Superior Derecho: Selector Rápido de Acabados -->
-          <div class="hud-top-right">
-            <div class="hud-card hud-finish-card">
-              <span id="hudFinishLabel" class="hud-finish-label">Roble Claro</span>
-              <div id="hudFinishSwatches" class="finish-swatches" role="radiogroup" aria-label="Acabado de melamina"></div>
+          <!-- Control Flotante 2 (Abajo Centro): Dock Translúcido Único -->
+          <div class="hud-dock-wrap">
+            <div class="hud-dock">
+              <div class="view-presets" role="group" aria-label="Vistas de cámara">
+                <button type="button" class="view-btn active" data-view="3d">3D</button>
+                <button type="button" class="view-btn" data-view="frente">Frente</button>
+                <button type="button" class="view-btn" data-view="perfil">Perfil</button>
+                <button type="button" class="view-btn" data-view="planta">Planta</button>
+              </div>
+
+              <span class="dock-divider" aria-hidden="true"></span>
+
+              <button type="button" id="btnToggleInterior" class="btn-interior" aria-pressed="false">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span id="btnToggleInteriorLabel">Abrir Puertas</span>
+              </button>
+
+              <span class="dock-divider" aria-hidden="true"></span>
+
+              <div class="dock-finishes">
+                <div id="hudFinishSwatches" class="finish-swatches" role="radiogroup" aria-label="Acabado de melamina"></div>
+                <span id="hudFinishLabel" class="hud-finish-label">Roble Claro</span>
+              </div>
             </div>
           </div>
-
-          <!-- HUD Inferior: Vistas Rápidas + Abrir Puertas / Ver Interior -->
-          <div class="hud-bottom-bar">
-            <div class="view-presets" role="group" aria-label="Vistas de cámara">
-              <button type="button" class="view-btn active" data-view="3d">3D</button>
-              <button type="button" class="view-btn" data-view="frente">Frente</button>
-              <button type="button" class="view-btn" data-view="perfil">Perfil</button>
-              <button type="button" class="view-btn" data-view="planta">Planta</button>
-            </div>
-
-            <button type="button" id="btnToggleInterior" class="btn-interior" aria-pressed="false">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-              <span id="btnToggleInteriorLabel">Abrir Puertas / Ver Interior</span>
-            </button>
-          </div>
-
-          <div class="hud-gesture-hint" aria-hidden="true">Arrastrá para rotar 360° · Pellizco o rueda para zoom</div>
         </div>
       </section>
 
-      <!-- PANEL DERECHO: Estudio de Voz, Parámetros, Despiece y Presupuestos -->
-      <section class="workspace-panel" aria-label="Estudio de Diseño y Presupuestación">
-        <!-- Navegación de Pestañas -->
-        <nav class="workspace-tabs" id="workspaceTabs" role="tablist">
-          <button type="button" class="tab-btn active" data-tab="studio" role="tab" aria-selected="true"><span class="hide-xs">Estudio y Voz</span><span class="show-xs">Estudio 3D</span></button>
-          <button type="button" class="tab-btn" data-tab="bom" role="tab" aria-selected="false">Despiece</button>
-          <button type="button" class="tab-btn" data-tab="quotes" role="tab" aria-selected="false"><span class="hide-xs">Presupuestos</span><span class="show-xs">Presup.</span> <span id="quotesCountBadge" class="tab-count">0</span></button>
-          <button type="button" class="tab-btn" data-tab="settings" role="tab" aria-selected="false"><span class="hide-xs">Costos y Taller</span><span class="show-xs">Costos</span></button>
-        </nav>
-
-        <div class="workspace-scroll">
-          <!-- TAB 1: ESTUDIO Y VOZ -->
-          <div id="tab-studio" class="tab-pane active" role="tabpanel">
-            <!-- Bloque de Voz Inteligente -->
-            <div class="card voice-card">
-              <div class="card-header-row">
-                <div>
-                  <h2 class="card-title">Dictado o Texto Rápido</h2>
-                  <p class="card-subtitle">Describí medidas, estantes, puertas, cajones y material</p>
-                </div>
-                <div class="voice-bars" id="voiceBars" aria-hidden="true">
-                  <span></span><span></span><span></span><span></span><span></span>
-                </div>
-              </div>
-
-              <div class="voice-controls-row">
-                <button type="button" id="btnVoiceMic" class="btn-mic" aria-pressed="false" title="Dictar mueble por voz">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                  <span id="micLabel">Dictar</span>
-                </button>
-
-                <div class="voice-input-group">
-                  <input type="text" id="voiceInput" class="input-field" placeholder="Ej: Bajo mesada de 2m por 85cm, 3 estantes, 4 puertas en roble" autocomplete="off" />
-                  <button type="button" id="btnApplyText" class="btn btn-primary">Aplicar</button>
-                </div>
-              </div>
-
-              <div class="voice-examples" aria-label="Ejemplos rápidos">
-                <button type="button" class="chip-btn" data-prompt="Quiero un bajo mesada de 2 metros por 85 cm con 3 estantes, 4 puertas y 3 cajones en roble">Bajo mesada 2m roble</button>
-                <button type="button" class="chip-btn" data-prompt="Placard de 180 por 220 con 4 estantes, 3 puertas corredizas y 3 cajones en blanco">Placard 180×220 blanco</button>
-                <button type="button" class="chip-btn" data-prompt="Escritorio industrial de 160 por 80 con patas de hierro y 2 cajones en paraíso">Escritorio hierro 160×80</button>
-                <button type="button" class="chip-btn" data-prompt="Biblioteca de 150 por 210 con 5 estantes, 2 divisiones y 2 puertas en nogal">Biblioteca nogal 150×210</button>
-              </div>
-
-              <div id="parsedFeedback" class="parsed-feedback" role="status">
-                <span class="parsed-badge">Listo</span>
-                <span id="parsedFeedbackText">Entendí: Bajo Mesada · 200×85×60 cm · 2 estantes · 3 puertas · 3 cajones · Roble Claro</span>
-              </div>
+      <!-- ESTUDIO DERECHO TRANQUILO -->
+      <section class="studio-sidebar" aria-label="Configurador y Presupuesto">
+        <div class="sidebar-scroll">
+          <!-- 1. Barra Focal de Voz y Texto -->
+          <div class="studio-block voice-block">
+            <div class="voice-bar">
+              <button type="button" id="btnVoiceMic" class="btn-mic" aria-pressed="false" title="Dictar medidas y mueble por voz">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                <span id="micLabel">Dictar</span>
+              </button>
+              <input type="text" id="voiceInput" class="input-clean" placeholder="Ej: Bajo mesada 240×85 en roble con 3 cajones" autocomplete="off" />
+              <button type="button" id="btnApplyText" class="btn-apply">Aplicar</button>
             </div>
-
-            <!-- Selector de 6 Plantillas Paramétricas -->
-            <div class="card">
-              <div class="card-header-row">
-                <h2 class="card-title">Tipología de Mueble</h2>
-                <span class="card-badge-mono">6 plantillas reales</span>
-              </div>
-              <div id="templateGrid" class="template-grid"></div>
-            </div>
-
-            <!-- Parámetros y Medidas -->
-            <div class="card">
-              <div class="card-header-row">
-                <h2 class="card-title">Medidas y Módulos</h2>
-                <span id="quoteNumBadge" class="card-badge-mono">PV-1001</span>
-              </div>
-
-              <div id="dimensionControls" class="dim-controls-grid"></div>
-              <div id="moduleSteppers" class="module-steppers-grid"></div>
-              <div id="extraToggles" class="extras-row"></div>
-            </div>
-
-            <!-- Datos del Cliente & Exportación -->
-            <div class="card">
-              <div class="card-header-row">
-                <h2 class="card-title">Cliente y Emisión</h2>
-                <label class="toggle-inline" id="breakdownToggleLabel">
-                  <input type="checkbox" id="toggleShowBreakdown" />
-                  <span id="breakdownToggleText">Mostrar desglose en PDF</span>
-                </label>
-              </div>
-
-              <div class="form-grid-2">
-                <div class="form-field">
-                  <label for="clientName">Nombre del cliente</label>
-                  <input type="text" id="clientName" class="input-field" placeholder="Ej: Lucía Fernández" />
-                </div>
-                <div class="form-field">
-                  <label for="clientPhone">WhatsApp cliente (opcional)</label>
-                  <input type="tel" id="clientPhone" class="input-field" placeholder="Ej: 5491155443322" />
-                </div>
-              </div>
-
-              <div class="form-field mt-sm">
-                <label for="projectNotes">Notas para el cliente / obra</label>
-                <input type="text" id="projectNotes" class="input-field" placeholder="Ej: Incluye instalación en planta baja, cantos ABS 2mm en frentes" />
-              </div>
-
-              <div class="export-actions-grid mt-md">
-                <button type="button" id="btnSaveQuote" class="btn btn-secondary btn-lg">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                  Guardar
-                </button>
-                <button type="button" id="btnExportPdf" class="btn btn-primary btn-lg">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  PDF A4 con 3D
-                </button>
-                <button type="button" id="btnSendWa" class="btn btn-green btn-lg">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                  WhatsApp
-                </button>
-              </div>
+            <div id="parsedFeedback" class="parsed-line" role="status">
+              <span class="voice-bars" id="voiceBars" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span id="parsedFeedbackText">Entendí: Bajo Mesada · 200×85×60 cm · 2 estantes · 3 puertas · 3 cajones · Roble Claro</span>
             </div>
           </div>
 
-          <!-- TAB 2: DESPIECE (BOM) Y COSTEO -->
-          <div id="tab-bom" class="tab-pane" role="tabpanel">
-            <div class="kpi-strip" id="bomKpiStrip"></div>
-
-            <div class="card">
-              <div class="card-header-row">
-                <h2 class="card-title">Herrajes e Insumos</h2>
-                <span class="card-badge-mono" id="bomAreaTag">0 m² netos</span>
-              </div>
-              <div id="hardwarePills" class="hardware-pills"></div>
+          <!-- 2. Tipología en 6 Píldoras + Controles Paramétricos Finos -->
+          <div class="studio-block params-block">
+            <div class="block-head">
+              <span class="section-eyebrow">Tipología</span>
+              <span id="quoteNumBadge" class="mono-subtle">PV-1001</span>
             </div>
+            <div id="templateGrid" class="template-pills"></div>
 
-            <div class="card">
-              <div class="card-header-row">
-                <h2 class="card-title">Planilla de Corte Exacto (Despiece)</h2>
-                <span class="card-subtitle">Placa 275 × 183 cm (5.03 m²)</span>
-              </div>
-              <div class="table-wrap">
-                <table class="bom-table">
-                  <thead>
-                    <tr>
-                      <th>Pieza</th>
-                      <th>Material</th>
-                      <th class="num">Cant.</th>
-                      <th class="num">Medidas (cm)</th>
-                      <th class="num">Canto</th>
-                      <th class="num">m²</th>
-                    </tr>
-                  </thead>
-                  <tbody id="bomTableBody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header-row">
-                <h2 class="card-title">Estructura Económica del Taller</h2>
-                <span class="card-subtitle">Uso interno</span>
-              </div>
-              <div id="costBreakdownList" class="cost-breakdown-list"></div>
-            </div>
+            <div id="dimensionControls" class="dim-sliders"></div>
+            <div id="moduleSteppers" class="module-counters"></div>
+            <div id="extraToggles" class="extras-pills"></div>
           </div>
 
-          <!-- TAB 3: HISTORIAL DE PRESUPUESTOS + SEGUIMIENTO 48H -->
-          <div id="tab-quotes" class="tab-pane" role="tabpanel">
-            <div class="card">
-              <div class="quotes-toolbar">
-                <input type="search" id="quoteSearchInput" class="input-field" placeholder="Buscar por cliente, N° o mueble..." />
-                <div class="filter-pills" id="quoteStatusFilters">
-                  <button type="button" class="chip-btn active" data-filter="todos">Todos</button>
-                  <button type="button" class="chip-btn" data-filter="borrador">Borrador</button>
-                  <button type="button" class="chip-btn" data-filter="enviado">Enviado</button>
-                  <button type="button" class="chip-btn" data-filter="aprobado">Aprobado</button>
-                  <button type="button" class="chip-btn" data-filter="perdido">Perdido</button>
-                </div>
+          <!-- 3. Tarjeta de Precio y Cierre -->
+          <div class="studio-block quote-close-card">
+            <div class="price-hero-row">
+              <div>
+                <span class="price-caption">Total estimado <span id="livePlatesTag" class="plates-note">2 placas</span></span>
+                <div id="liveTotalPrice" class="price-hero">$ 0</div>
+              </div>
+              <div class="deposit-right">
+                <span id="liveDepositTag" class="deposit-pill">Seña 50%: $ 0</span>
               </div>
             </div>
 
-            <div id="quotesListContainer" class="quotes-list"></div>
-          </div>
+            <div class="client-inputs">
+              <input type="text" id="clientName" class="input-clean" placeholder="Nombre del cliente (opcional)" />
+              <details class="client-more-details">
+                <summary>WhatsApp, notas y modo PDF</summary>
+                <div class="client-more-body">
+                  <input type="tel" id="clientPhone" class="input-clean" placeholder="WhatsApp cliente (ej: 5491155443322)" />
+                  <input type="text" id="projectNotes" class="input-clean" placeholder="Notas para la obra / entrega" />
+                  <label class="toggle-inline" id="breakdownToggleLabel">
+                    <input type="checkbox" id="toggleShowBreakdown" />
+                    <span id="breakdownToggleText">Mostrar desglose de costos en PDF</span>
+                  </label>
+                </div>
+              </details>
+            </div>
 
-          <!-- TAB 4: COSTOS EDITABLES Y CONFIGURACIÓN DEL TALLER -->
-          <div id="tab-settings" class="tab-pane" role="tabpanel">
-            <form id="settingsForm" class="settings-stack">
-              <div class="card">
-                <div class="card-header-row">
-                  <h2 class="card-title">Identidad y Condiciones del Taller</h2>
-                  <button type="button" id="btnCopyShareUrl" class="btn btn-secondary btn-sm">Copiar Link Taller</button>
-                </div>
-                <div class="form-grid-2">
-                  <div class="form-field">
-                    <label for="setNombreTaller">Nombre del taller</label>
-                    <input type="text" id="setNombreTaller" name="nombreTaller" class="input-field" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setCiudad">Ciudad</label>
-                    <input type="text" id="setCiudad" name="ciudad" class="input-field" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setWhatsapp">WhatsApp del taller</label>
-                    <input type="tel" id="setWhatsapp" name="whatsapp" class="input-field" placeholder="54911..." />
-                  </div>
-                  <div class="form-field">
-                    <label for="setAliasPago">Alias / CBU / Transferencia</label>
-                    <input type="text" id="setAliasPago" name="aliasPago" class="input-field" placeholder="mi.taller.mp" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setAccentColor">Color acento PDF / UI</label>
-                    <input type="color" id="setAccentColor" name="accentColor" class="input-color" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setValidezDias">Validez presupuesto (días)</label>
-                    <input type="number" id="setValidezDias" name="validezDias" class="input-field" min="1" max="60" />
-                  </div>
-                </div>
-                <div class="form-field mt-sm">
-                  <label for="setLogoFile">Logo del taller para PDF A4 (opcional)</label>
-                  <div class="logo-upload-row">
-                    <img id="setLogoPreview" class="logo-preview-img" alt="Logo del taller" hidden />
-                    <input type="file" id="setLogoFile" accept="image/*" class="input-file-clean" />
-                    <button type="button" id="btnClearLogo" class="btn btn-ghost btn-sm" hidden>Quitar logo</button>
-                  </div>
-                </div>
-                <div class="form-field mt-sm">
-                  <label for="setCondiciones">Condiciones en pie del PDF</label>
-                  <textarea id="setCondiciones" name="condiciones" class="input-field" rows="2"></textarea>
-                </div>
-              </div>
+            <div class="primary-close-actions">
+              <button type="button" id="btnExportPdf" class="btn-atelier-primary">Descargar PDF A4</button>
+              <button type="button" id="btnSendWa" class="btn-atelier-green">Enviar WhatsApp</button>
+            </div>
 
-              <div class="card">
-                <div class="card-header-row">
-                  <h2 class="card-title">Precios de Placas, Herrajes y Mano de Obra</h2>
-                  <div class="currency-inline">
-                    <select id="setMoneda" name="moneda" class="input-field input-select-sm">
-                      <option value="ARS">ARS ($)</option>
-                      <option value="CLP">CLP ($)</option>
-                      <option value="USD">USD (US$)</option>
-                    </select>
-                    <button type="button" id="btnApplyCurrencyPreset" class="btn btn-ghost btn-sm">Valores base</button>
-                  </div>
-                </div>
-
-                <div class="form-grid-2">
-                  <div class="form-field">
-                    <label for="setPlaca18">Placa Melamina 18mm (2.75×1.83)</label>
-                    <input type="number" step="0.01" id="setPlaca18" name="placa18Precio" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setMdf3">Placa MDF 3mm (fondo)</label>
-                    <input type="number" step="0.01" id="setMdf3" name="mdf3Precio" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setTapacanto">Tapacanto PVC ($ / metro)</label>
-                    <input type="number" step="0.01" id="setTapacanto" name="tapacantoMetro" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setBisagra">Bisagra cazoleta (c/u)</label>
-                    <input type="number" step="0.01" id="setBisagra" name="bisagraPrecio" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setCorredera">Corredera telescópica (par)</label>
-                    <input type="number" step="0.01" id="setCorredera" name="correderaParPrecio" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setTirador">Tirador / manija (c/u)</label>
-                    <input type="number" step="0.01" id="setTirador" name="tiradorPrecio" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setMesada">Mesada opcional ($ / m²)</label>
-                    <input type="number" step="0.01" id="setMesada" name="mesadaM2Precio" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setHierro">Estructura hierro ($ / juego)</label>
-                    <input type="number" step="0.01" id="setHierro" name="hierroEstructuraPrecio" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setBarral">Barral cromado placard</label>
-                    <input type="number" step="0.01" id="setBarral" name="barralPrecio" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setKitCorredizo">Kit rieles corredizos</label>
-                    <input type="number" step="0.01" id="setKitCorredizo" name="kitCorredizoPrecio" class="input-field mono-input" />
-                  </div>
-                </div>
-
-                <div class="form-grid-2 mt-md pt-md border-top">
-                  <div class="form-field">
-                    <label for="setHoraTaller">Valor hora mano de obra</label>
-                    <input type="number" step="0.01" id="setHoraTaller" name="valorHoraTaller" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setDesperdicio">% Desperdicio de corte</label>
-                    <input type="number" step="1" min="0" max="40" id="setDesperdicio" name="desperdicioPct" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setMargen">% Margen de ganancia</label>
-                    <input type="number" step="1" min="0" max="200" id="setMargen" name="margenPct" class="input-field mono-input" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setSena">% Seña para congelar placas</label>
-                    <input type="number" step="5" min="10" max="100" id="setSena" name="senaPct" class="input-field mono-input" />
-                  </div>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-header-row">
-                  <h2 class="card-title">Sincronización Cloud (Opcional Supabase)</h2>
-                </div>
-                <p class="card-subtitle mb-sm">Si dejás vacío funciona 100% offline en este dispositivo. Con Supabase sincronizás tus presupuestos entre celular y PC.</p>
-                <div class="form-grid-2">
-                  <div class="form-field">
-                    <label for="setSbUrl">Supabase Project URL</label>
-                    <input type="url" id="setSbUrl" name="sbUrl" class="input-field" placeholder="https://xyz.supabase.co" />
-                  </div>
-                  <div class="form-field">
-                    <label for="setSbKey">Supabase Anon Public Key</label>
-                    <input type="password" id="setSbKey" name="sbKey" class="input-field" placeholder="eyJ..." autocomplete="off" />
-                  </div>
-                </div>
-
-                <div class="settings-save-row mt-md">
-                  <button type="submit" class="btn btn-primary btn-lg">Guardar Configuración del Taller</button>
-                </div>
-              </div>
-            </form>
+            <div class="secondary-close-actions">
+              <button type="button" id="btnSaveQuote" class="btn-text-subtle">Guardar en historial</button>
+              <button type="button" id="btnNewProject" class="btn-text-subtle">+ Nuevo proyecto</button>
+            </div>
           </div>
         </div>
-
-        <!-- Barra Inferior Fija de Precio en Vivo -->
-        <footer class="live-quote-bar" id="liveQuoteBar">
-          <div class="live-price-block">
-            <span class="live-price-label">Precio Final Estimado <span id="livePlatesTag" class="live-plates-tag">2 placas</span></span>
-            <div class="live-price-numbers">
-              <strong id="liveTotalPrice" class="live-total-price">$ 0</strong>
-              <span id="liveDepositTag" class="live-deposit-tag">Seña 50%: $ 0</span>
-            </div>
-          </div>
-          <div class="live-quick-btns">
-            <button type="button" id="btnQuickPdf" class="btn btn-primary">PDF</button>
-            <button type="button" id="btnQuickWa" class="btn btn-green">WA</button>
-          </div>
-        </footer>
       </section>
     </main>
   </div>
 
-  <!-- Notificación Toast -->
+  <!-- DRAWER LATERAL: PANEL TALLER -->
+  <div id="tallerBackdrop" class="overlay-backdrop" hidden></div>
+  <aside id="tallerDrawer" class="taller-drawer" aria-label="Panel Taller" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title">Panel Taller</h2>
+        <p id="drawerWorkshopSub" class="drawer-sub">Gestión de presupuestos, despiece, costos y equipo</p>
+      </div>
+      <button type="button" id="btnCloseTaller" class="icon-close-btn" aria-label="Cerrar Panel Taller">✕</button>
+    </div>
+
+    <nav class="drawer-tabs" id="workspaceTabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="quotes" role="tab" aria-selected="true">Presupuestos</button>
+      <button type="button" class="tab-btn" data-tab="bom" role="tab" aria-selected="false">Despiece (BOM)</button>
+      <button type="button" class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Costos y Logo</button>
+      <button type="button" class="tab-btn" data-tab="users" role="tab" aria-selected="false">Usuarios</button>
+    </nav>
+
+    <div class="drawer-body">
+      <!-- TAB 1: PRESUPUESTOS -->
+      <div id="tab-quotes" class="tab-pane active" role="tabpanel">
+        <div class="drawer-card">
+          <input type="search" id="quoteSearchInput" class="input-clean" placeholder="Buscar por cliente, N° o mueble..." />
+          <div class="filter-pills mt-sm" id="quoteStatusFilters">
+            <button type="button" class="chip-btn active" data-filter="todos">Todos</button>
+            <button type="button" class="chip-btn" data-filter="borrador">Borrador</button>
+            <button type="button" class="chip-btn" data-filter="enviado">Enviado</button>
+            <button type="button" class="chip-btn" data-filter="aprobado">Aprobado</button>
+            <button type="button" class="chip-btn" data-filter="perdido">Perdido</button>
+          </div>
+        </div>
+        <div id="quotesListContainer" class="quotes-list"></div>
+      </div>
+
+      <!-- TAB 2: DESPIECE (BOM) -->
+      <div id="tab-bom" class="tab-pane" role="tabpanel">
+        <div class="kpi-strip" id="bomKpiStrip"></div>
+
+        <div class="drawer-card">
+          <div class="card-header-row">
+            <h3 class="card-heading">Herrajes e Insumos</h3>
+            <span class="mono-pill" id="bomAreaTag">0 m² netos</span>
+          </div>
+          <div id="hardwarePills" class="hardware-pills"></div>
+        </div>
+
+        <div class="drawer-card">
+          <div class="card-header-row">
+            <h3 class="card-heading">Planilla de Corte Exacto</h3>
+            <span class="card-note">Placa 275 × 183 cm</span>
+          </div>
+          <div class="table-wrap">
+            <table class="bom-table">
+              <thead>
+                <tr>
+                  <th>Pieza</th>
+                  <th>Material</th>
+                  <th class="num">Cant.</th>
+                  <th class="num">Medidas</th>
+                  <th class="num">Canto</th>
+                  <th class="num">m²</th>
+                </tr>
+              </thead>
+              <tbody id="bomTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="drawer-card">
+          <div class="card-header-row">
+            <h3 class="card-heading">Estructura Económica</h3>
+            <span class="card-note">Uso interno</span>
+          </div>
+          <div id="costBreakdownList" class="cost-breakdown-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: COSTOS Y LOGO -->
+      <div id="tab-settings" class="tab-pane" role="tabpanel">
+        <form id="settingsForm" class="settings-stack">
+          <div class="drawer-card">
+            <div class="card-header-row">
+              <h3 class="card-heading">Identidad y Logo</h3>
+              <button type="button" id="btnCopyShareUrl" class="btn-inline-outline">Copiar Link Taller</button>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="setNombreTaller">Nombre del taller</label>
+                <input type="text" id="setNombreTaller" name="nombreTaller" class="input-clean" />
+              </div>
+              <div class="form-field">
+                <label for="setCiudad">Ciudad</label>
+                <input type="text" id="setCiudad" name="ciudad" class="input-clean" />
+              </div>
+              <div class="form-field">
+                <label for="setWhatsapp">WhatsApp taller</label>
+                <input type="tel" id="setWhatsapp" name="whatsapp" class="input-clean" placeholder="54911..." />
+              </div>
+              <div class="form-field">
+                <label for="setAliasPago">Alias / CBU</label>
+                <input type="text" id="setAliasPago" name="aliasPago" class="input-clean" placeholder="mi.taller.mp" />
+              </div>
+              <div class="form-field">
+                <label for="setAccentColor">Color acento</label>
+                <input type="color" id="setAccentColor" name="accentColor" class="input-color" />
+              </div>
+              <div class="form-field">
+                <label for="setValidezDias">Validez (días)</label>
+                <input type="number" id="setValidezDias" name="validezDias" class="input-clean" min="1" max="60" />
+              </div>
+            </div>
+
+            <div class="form-field mt-sm">
+              <label for="setLogoFile">Logo del taller para PDF A4</label>
+              <div class="logo-upload-row">
+                <img id="setLogoPreview" class="logo-preview-img" alt="Logo del taller" hidden />
+                <input type="file" id="setLogoFile" accept="image/*" class="input-file-clean" />
+                <button type="button" id="btnClearLogo" class="btn-inline-outline" hidden>Quitar logo</button>
+              </div>
+            </div>
+
+            <div class="form-field mt-sm">
+              <label for="setCondiciones">Condiciones en pie del PDF</label>
+              <textarea id="setCondiciones" name="condiciones" class="input-clean" rows="2"></textarea>
+            </div>
+          </div>
+
+          <div class="drawer-card">
+            <div class="card-header-row">
+              <h3 class="card-heading">Materiales, Herrajes y Mano de Obra</h3>
+              <div class="currency-inline">
+                <select id="setMoneda" name="moneda" class="input-clean input-select-sm">
+                  <option value="ARS">ARS ($)</option>
+                  <option value="CLP">CLP ($)</option>
+                  <option value="USD">USD (US$)</option>
+                </select>
+                <button type="button" id="btnApplyCurrencyPreset" class="btn-inline-outline">Valores base</button>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="setPlaca18">Placa 18mm (2.75×1.83)</label>
+                <input type="number" step="0.01" id="setPlaca18" name="placa18Precio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setMdf3">Placa MDF 3mm</label>
+                <input type="number" step="0.01" id="setMdf3" name="mdf3Precio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setTapacanto">Tapacanto PVC ($/m)</label>
+                <input type="number" step="0.01" id="setTapacanto" name="tapacantoMetro" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setBisagra">Bisagra cazoleta</label>
+                <input type="number" step="0.01" id="setBisagra" name="bisagraPrecio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setCorredera">Corredera telesc. (par)</label>
+                <input type="number" step="0.01" id="setCorredera" name="correderaParPrecio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setTirador">Tirador / manija</label>
+                <input type="number" step="0.01" id="setTirador" name="tiradorPrecio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setMesada">Mesada ($/m²)</label>
+                <input type="number" step="0.01" id="setMesada" name="mesadaM2Precio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setHierro">Estructura hierro</label>
+                <input type="number" step="0.01" id="setHierro" name="hierroEstructuraPrecio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setBarral">Barral cromado</label>
+                <input type="number" step="0.01" id="setBarral" name="barralPrecio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setKitCorredizo">Kit corredizo</label>
+                <input type="number" step="0.01" id="setKitCorredizo" name="kitCorredizoPrecio" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setHoraTaller">Valor hora taller</label>
+                <input type="number" step="0.01" id="setHoraTaller" name="valorHoraTaller" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setDesperdicio">% Desperdicio</label>
+                <input type="number" step="1" min="0" max="40" id="setDesperdicio" name="desperdicioPct" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setMargen">% Margen ganancia</label>
+                <input type="number" step="1" min="0" max="200" id="setMargen" name="margenPct" class="input-clean mono-input" />
+              </div>
+              <div class="form-field">
+                <label for="setSena">% Seña</label>
+                <input type="number" step="5" min="10" max="100" id="setSena" name="senaPct" class="input-clean mono-input" />
+              </div>
+            </div>
+          </div>
+
+          <div class="drawer-card">
+            <h3 class="card-heading">Sincronización Supabase (Opcional)</h3>
+            <p class="card-note mt-xs mb-sm">Funciona 100% local sin configurar nada. Con Supabase sincronizás presupuestos y usuarios entre dispositivos.</p>
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="setSbUrl">Supabase Project URL</label>
+                <input type="url" id="setSbUrl" name="sbUrl" class="input-clean" placeholder="https://xyz.supabase.co" />
+              </div>
+              <div class="form-field">
+                <label for="setSbKey">Supabase Anon Public Key</label>
+                <input type="password" id="setSbKey" name="sbKey" class="input-clean" placeholder="eyJ..." autocomplete="off" />
+              </div>
+            </div>
+            <div class="mt-md">
+              <button type="submit" class="btn-atelier-primary w-full">Guardar Configuración</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- TAB 4: USUARIOS DEL EQUIPO -->
+      <div id="tab-users" class="tab-pane" role="tabpanel">
+        <div id="teamAuthPrompt" class="drawer-card" hidden>
+          <h3 class="card-heading">Creá o iniciá tu cuenta de taller</h3>
+          <p class="card-note mt-xs mb-sm">Para aislar tus presupuestos y sumar colaboradores de ventas o taller, ingresá con tu cuenta.</p>
+          <button type="button" id="btnOpenAuthFromTeam" class="btn-atelier-primary">Crear Cuenta o Ingresar</button>
+        </div>
+
+        <div id="teamManagerWrap">
+          <div class="drawer-card">
+            <div class="card-header-row">
+              <h3 class="card-heading">Equipo del Taller</h3>
+              <span id="teamTenantBadge" class="mono-pill">taller</span>
+            </div>
+            <div id="teamListContainer" class="team-list"></div>
+          </div>
+
+          <form id="teamAddForm" class="drawer-card">
+            <h3 class="card-heading mb-sm">Agregar Colaborador</h3>
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="teamMemberName">Nombre completo</label>
+                <input type="text" id="teamMemberName" class="input-clean" placeholder="Ej: Martín Sosa" required />
+              </div>
+              <div class="form-field">
+                <label for="teamMemberRole">Rol</label>
+                <select id="teamMemberRole" class="input-clean">
+                  <option value="Vendedor">Vendedor</option>
+                  <option value="Taller">Taller</option>
+                  <option value="Admin">Admin</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="teamMemberEmail">Email</label>
+                <input type="email" id="teamMemberEmail" class="input-clean" placeholder="martin@taller.com" required />
+              </div>
+              <div class="form-field">
+                <label for="teamMemberPassword">Contraseña (mín. 6)</label>
+                <input type="password" id="teamMemberPassword" class="input-clean" minlength="6" required />
+              </div>
+            </div>
+            <div class="mt-md">
+              <button type="submit" class="btn-atelier-primary w-full">Crear Usuario del Equipo</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MODAL DE CUENTA / LOGIN / REGISTRO -->
+  <div id="authBackdrop" class="overlay-backdrop" hidden></div>
+  <div id="authModal" class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" hidden>
+    <div class="auth-modal-header">
+      <h2 id="authModalTitle" class="drawer-title">Cuenta del Taller</h2>
+      <button type="button" id="btnCloseAuth" class="icon-close-btn" aria-label="Cerrar ventana de cuenta">✕</button>
+    </div>
+
+    <!-- Vista no autenticado -->
+    <div id="authLoggedOutView">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="authTabLogin" class="auth-tab-btn active" role="tab" aria-selected="true">Ingresar</button>
+        <button type="button" id="authTabRegister" class="auth-tab-btn" role="tab" aria-selected="false">Crear Cuenta</button>
+      </div>
+
+      <form id="authLoginForm" class="auth-form">
+        <div class="form-field">
+          <label for="authLoginEmail">Email</label>
+          <input type="email" id="authLoginEmail" class="input-clean" placeholder="nombre@tutaller.com" required />
+        </div>
+        <div class="form-field">
+          <label for="authLoginPassword">Contraseña</label>
+          <input type="password" id="authLoginPassword" class="input-clean" placeholder="••••••" minlength="6" required />
+        </div>
+        <button type="submit" class="btn-atelier-primary w-full mt-sm">Ingresar al Estudio</button>
+      </form>
+
+      <form id="authRegisterForm" class="auth-form" hidden>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="authRegName">Tu nombre</label>
+            <input type="text" id="authRegName" class="input-clean" placeholder="Ej: Carlos Méndez" required />
+          </div>
+          <div class="form-field">
+            <label for="authRegWorkshop">Nombre del taller</label>
+            <input type="text" id="authRegWorkshop" class="input-clean" placeholder="Ej: Carpintería Sur" required />
+          </div>
+          <div class="form-field">
+            <label for="authRegEmail">Email</label>
+            <input type="email" id="authRegEmail" class="input-clean" placeholder="carlos@taller.com" required />
+          </div>
+          <div class="form-field">
+            <label for="authRegPassword">Contraseña (mín. 6)</label>
+            <input type="password" id="authRegPassword" class="input-clean" minlength="6" required />
+          </div>
+          <div class="form-field">
+            <label for="authRegCity">Ciudad (opcional)</label>
+            <input type="text" id="authRegCity" class="input-clean" placeholder="Córdoba" />
+          </div>
+          <div class="form-field">
+            <label for="authRegWhatsapp">WhatsApp (opcional)</label>
+            <input type="tel" id="authRegWhatsapp" class="input-clean" placeholder="549351..." />
+          </div>
+        </div>
+        <button type="submit" class="btn-atelier-primary w-full mt-sm">Crear Cuenta y Abrir Taller</button>
+      </form>
+    </div>
+
+    <!-- Vista perfil activo -->
+    <div id="authProfileView" hidden>
+      <div class="profile-summary-card">
+        <div class="profile-badge-row">
+          <span id="authProfileInitial" class="profile-big-avatar">C</span>
+          <div>
+            <strong id="authProfileName" class="profile-name">Usuario</strong>
+            <div id="authProfileEmail" class="profile-email">email@taller.com</div>
+          </div>
+        </div>
+        <div class="profile-meta-grid">
+          <div><span>Taller</span><strong id="authProfileWorkshop">Mi Taller</strong></div>
+          <div><span>Rol</span><strong id="authProfileRole">Admin</strong></div>
+          <div><span>Espacio</span><strong id="authProfileSlug" class="mono-subtle">mi-taller</strong></div>
+        </div>
+      </div>
+      <div class="profile-actions-row">
+        <button type="button" id="btnManageTeamFromProfile" class="btn-inline-outline">Gestionar Equipo</button>
+        <button type="button" id="btnLogout" class="btn-danger-outline">Cerrar Sesión / Cambiar Cuenta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificaciones Toast (arriba, pointer-events: none) -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js"></script>
+  <!-- Scripts Clásicos Cero-CORS (vendor local + módulos IIFE en orden exacto) -->
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./vendor/jspdf.umd.min.js"></script>
+  <script src="./js/bom_engine.js"></script>
+  <script src="./js/voice_parser.js"></script>
+  <script src="./js/auth_manager.js"></script>
+  <script src="./js/cloud_adapter.js"></script>
+  <script src="./js/studio3d.js"></script>
+  <script src="./js/pdf_export.js"></script>
+  <script src="./js/app.js"></script>
 </body>
 </html>

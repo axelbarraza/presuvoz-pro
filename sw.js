@@ -1,16 +1,20 @@
 /* PresuVoz Pro — Service Worker Offline-First (Network-First limpio) */
 
-const CACHE_NAME = 'presuvoz-pro-v3';
+const CACHE_NAME = 'presuvoz-pro-v4';
 
 const APP_SHELL = [
   './',
   './index.html',
   './css/styles.css',
+  './vendor/three.min.js',
+  './vendor/OrbitControls.js',
+  './vendor/jspdf.umd.min.js',
   './js/bom_engine.js',
   './js/voice_parser.js',
+  './js/auth_manager.js',
+  './js/cloud_adapter.js',
   './js/studio3d.js',
   './js/pdf_export.js',
-  './js/cloud_adapter.js',
   './js/app.js',
   './manifest.webmanifest',
   './assets/icon.svg',
@@ -42,8 +46,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // No cachear consultas vivas a Supabase REST API
-  if (url.pathname.includes('/rest/v1/')) {
+  // No cachear consultas vivas a Supabase REST / Auth API
+  if (url.pathname.includes('/rest/v1/') || url.pathname.includes('/auth/v1/')) {
     return;
   }
 

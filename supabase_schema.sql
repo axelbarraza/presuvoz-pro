@@ -147,3 +147,52 @@ create policy "materials_write_tenant"
   with check (
     exists (select 1 from public.tenants t where t.slug = tenant_slug)
   );
+
+-- 4. Tabla de Usuarios y Equipo del Taller
+create table if not exists public.app_users (
+  id uuid primary key default gen_random_uuid(),
+  tenant_slug text not null references public.tenants(slug) on update cascade on delete cascade,
+  email text not null,
+  name text not null,
+  role text not null default 'Vendedor' check (role in ('Admin', 'Vendedor', 'Taller')),
+  password_hash text not null default '',
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (tenant_slug, email)
+);
+
+create index if not exists idx_app_users_tenant on public.app_users (tenant_slug);
+create index if not exists idx_app_users_email on public.app_users (lower(email));
+
+drop trigger if exists trg_app_users_updated_at on public.app_users;
+create trigger trg_app_users_updated_at
+  before update on public.app_users
+  for each row execute function public.set_updated_at();
+
+alter table public.app_users enable row level security;
+
+drop policy if exists "app_users_select_tenant" on public.app_users;
+create policy "app_users_select_tenant"
+  on public.app_users for select
+  using (char_length(tenant_slug) > 0);
+
+drop policy if exists "app_users_insert_tenant" on public.app_users;
+create policy "app_users_insert_tenant"
+  on public.app_users for insert
+  with check (
+    exists (select 1 from public.tenants t where t.slug = tenant_slug)
+  );
+
+drop policy if exists "app_users_update_tenant" on public.app_users;
+create policy "app_users_update_tenant"
+  on public.app_users for update
+  using (char_length(tenant_slug) > 0)
+  with check (
+    exists (select 1 from public.tenants t where t.slug = tenant_slug)
+  );
+
+drop policy if exists "app_users_delete_tenant" on public.app_users;
+create policy "app_users_delete_tenant"
+  on public.app_users for delete
+  using (char_length(tenant_slug) > 0);
